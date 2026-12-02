@@ -124,7 +124,7 @@ must own unit, discounting, day-count, and payoff-convention checks.
   Greeks, LetsBeRational IV, dependencies, version, and release date.
 - **PV1:** [`py_vollib_vectorized` official repository](https://github.com/marcdemers/py_vollib_vectorized)
   — inputs, broadcasting, Numba behavior, model families, Greeks, and DataFrame helper.
-- **PV2:** [`py_vollib_vectorized` package metadata](https://github.com/marcdemers/py_vollib_vectorized/blob/main/setup.py)
+- **PV2:** [`py-vollib-vectorized` 0.1.1 release metadata](https://pypi.org/pypi/py-vollib-vectorized/0.1.1/json)
   — dependencies and declared scope.
 - **PV3:** [`py-vollib-vectorized` PyPI record](https://pypi.org/project/py-vollib-vectorized/)
   — version and release date.
