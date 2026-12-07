@@ -2,20 +2,49 @@
 myst:
   html_meta:
     description: >-
-      Recover scalar, slice, and option-chain implied volatility with vanilla-option-pricers.
+      Recover implied volatility from option prices in Python. Compare Black-Scholes percentage volatility with Bachelier absolute volatility and run scalar, slice and chain examples.
+standalone-title: true
 ---
 
-# Implied volatility
+# Calculate Black-Scholes and Bachelier implied volatility in Python
 
 *Author: [Artur Sepp](https://github.com/ArturSepp) / First recorded: [2026-08-16](https://github.com/ArturSepp/VanillaOptionPricers/commit/ae0e184c55b30824bfc957ffd7eb7e3d0a9749d5)*
 
 Implemented in [VanillaOptionPricers](https://github.com/ArturSepp/VanillaOptionPricers).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/VanillaOptionPricers/blob/main/CITATION.cff).
 
+<a id="implied-volatility"></a>
+
 Use implied-volatility functions when an observed or model price, forward, discount factor,
 maturity, strike, and option type are already expressed in one consistent convention. BSM returns
 annualised lognormal volatility. Bachelier returns annualised absolute normal volatility in the
 same units as the forward and strike.
+
+For a call with a forward of 101.25, strike of 105, a quarter-year to expiry
+and a discount factor of 0.99, generate one price under each model. Invert each
+price under the same model and with the same contract terms:
+
+```python
+import vanilla_option_pricers as vop
+
+terms = dict(forward=101.25, strike=105.0, ttm=0.25, discfactor=0.99, optiontype="C")
+bsm_price = vop.compute_bsm_vanilla_price(vol=0.20, **terms)
+bsm_iv = vop.infer_bsm_implied_vol(given_price=bsm_price, **terms)
+normal_price = vop.compute_normal_price(vol=20.0, **terms)
+normal_iv = vop.infer_normal_implied_vol(given_price=normal_price, **terms)
+print(f"BSM price={bsm_price:.6f}, implied vol={bsm_iv:.2%}")
+print(f"Bachelier price={normal_price:.6f}, absolute normal vol={normal_iv:.2f}")
+```
+
+```text
+BSM price=2.481051, implied vol=20.00%
+Bachelier price=2.367771, absolute normal vol=20.00
+```
+
+The BSM function returns `0.20`, an annualised lognormal volatility displayed as
+20%. Bachelier returns `20.0` in forward-price units per square root of a year.
+These are separate model prices and volatility inputs. See the
+[Bachelier unit conventions](bachelier_convention.md) when converting a market quote.
 
 ## Scalar solver contract
 
@@ -26,7 +55,7 @@ inverse-error-function formula. The Bachelier solver retains safeguarded Newton 
 bisection fallback. `tol` is an absolute volatility-step tolerance, not a price or relative-error
 tolerance. `max_iters` limits refinements; an exhausted limit returns the last iterate and does
 not certify convergence. The Black initial guess is independent of the caller's bounds, which
-are applied to the resulting volatility. These numerical changes are unreleased.
+are applied to the resulting volatility. The Black solver and tail-pricing changes shipped in version 2.3.0.
 
 | Argument | BSM default | Normal default | Meaning |
 |---|---:|---:|---|
@@ -41,7 +70,9 @@ put-call parity. Both solvers then evaluate the OTM formula directly. `"IC"` and
 to share the respective call and put payoff branches; callers still own external inverse-quote
 normalisation. No solver can recover time value already lost when an ITM input price was rounded.
 
-## Scalar, slice, and chain example
+<a id="scalar-slice-and-chain-example"></a>
+
+## Slice and chain example
 
 The example uses `numba.typed.List` strings. Fixed-width NumPy Unicode option-code arrays are
 also supported by the compiled price and IV loops, including the `"IC"` and `"IP"` codes.
@@ -51,30 +82,12 @@ import numpy as np
 from numba.typed import List
 
 from vanilla_option_pricers import (
-    compute_bsm_vanilla_price,
     compute_bsm_vanilla_slice_prices,
-    compute_normal_price,
-    infer_bsm_implied_vol,
     infer_bsm_ivols_from_model_chain_prices,
     infer_bsm_ivols_from_slice_prices,
-    infer_normal_implied_vol,
 )
 
-forward, discfactor, ttm, strike, vol = 101.25, 0.99, 0.25, 105.0, 0.20
-normal_vol = 20.0
-bsm_price = compute_bsm_vanilla_price(
-    forward, strike, ttm, vol, "C", discfactor
-)
-bsm_iv = infer_bsm_implied_vol(
-    forward, ttm, strike, bsm_price, discfactor, "C"
-)
-normal_price = compute_normal_price(
-    forward, strike, ttm, normal_vol, discfactor, "C"
-)
-normal_iv = infer_normal_implied_vol(
-    forward, ttm, strike, normal_price, discfactor, "C"
-)
-
+forward, discfactor, ttm = 101.25, 0.99, 0.25
 strikes = np.array([95.0, 101.25, 105.0])
 vols = np.array([0.18, 0.20, 0.22])
 price_types = np.array(["P", "C", "C"])
@@ -114,8 +127,6 @@ chain_iv = infer_bsm_ivols_from_model_chain_prices(
     prices_ttms,
 )
 
-print(f"bsm_price={bsm_price:.6f} bsm_iv={bsm_iv:.8f}")
-print(f"normal_price={normal_price:.6f} normal_iv={normal_iv:.8f}")
 print("slice_iv=" + np.array2string(slice_iv, precision=8))
 print("chain_iv=" + str([np.round(np.asarray(x), 8).tolist() for x in chain_iv]))
 ```
@@ -123,15 +134,13 @@ print("chain_iv=" + str([np.round(np.asarray(x), 8).tolist() for x in chain_iv])
 Expected output:
 
 ```text
-bsm_price=2.481053 bsm_iv=0.20000000
-normal_price=2.367771 normal_iv=20.00000000
 slice_iv=[0.18 0.2  0.22]
 chain_iv=[[0.18, 0.22], [0.19, 0.24]]
 ```
 
-The executed maximum absolute round-trip error was `2.53e-15` across the scalar, slice, and chain
-values. This is a generated, identifiable regime; low-vega inputs will not generally recover to
-that many digits.
+For these synthetic inputs the recovered scalar, slice and chain volatilities agree
+with their respective inputs to within `1e-10` in each model's volatility units.
+Low-vega options are more sensitive to rounding in the input prices.
 
 ## Choose the inversion workflow
 

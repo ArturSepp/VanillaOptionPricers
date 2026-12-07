@@ -2,33 +2,50 @@
 myst:
   html_meta:
     description: >-
-      vanilla-option-pricers provides Numba-vectorised Black-Scholes-Merton and Bachelier prices,
-      Greeks, and implied-volatility fits over NumPy arrays for quantitative research pipelines.
+      Price European options, compute forward Greeks and recover implied volatility in Python. Start with a runnable Black-Scholes example and the Bachelier and NumPy APIs.
+standalone-title: true
 ---
 
-# vanilla-option-pricers
+# Vanilla option pricing in Python with Black-Scholes and Bachelier
 
 *Author: [Artur Sepp](https://github.com/ArturSepp) / First recorded: [2026-08-16](https://github.com/ArturSepp/VanillaOptionPricers/commit/ebf17a911688c0820c5082d66df3cd9131d554af)*
 
 Implemented in [VanillaOptionPricers](https://github.com/ArturSepp/VanillaOptionPricers).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/VanillaOptionPricers/blob/main/CITATION.cff).
 
-Numba-vectorised Black-Scholes-Merton and Bachelier prices, Greeks, and implied-volatility fits
-over NumPy arrays for quantitative research pipelines.
+<a id="vanilla-option-pricers"></a>
 
-Install the distribution as `vanilla-option-pricers` and import it as
-`vanilla_option_pricers`. The public functions consume caller-supplied forwards, discount
-factors, maturities, strikes, volatilities, option prices, and option-type codes.
+Use `vanilla-option-pricers` to price European calls and puts from a forward
+and discount factor, compute forward Greeks, or infer volatility from a price.
+It implements Black-Scholes-Merton (BSM) and Bachelier for individual options,
+strike arrays and multi-expiry chains.
 
-Start with [installation and a first result](getting_started.md). The deterministic example
-prices a call, computes its delta, and recovers its input Black-Scholes-Merton volatility without
-network access or credentials.
+Install with `python -m pip install vanilla-option-pricers`. This half-year call
+has a forward and strike of 100, a discount factor of 0.98 and annual lognormal
+volatility of 20%. Compute its price and discounted forward delta, then recover
+the volatility from that price:
+
+```python
+import vanilla_option_pricers as vop
+
+terms = dict(forward=100.0, strike=100.0, ttm=0.5, discfactor=0.98, optiontype="C")
+price = vop.compute_bsm_vanilla_price(vol=0.20, **terms)
+delta = vop.compute_bsm_vanilla_delta(vol=0.20, **terms)
+iv = vop.infer_bsm_implied_vol(given_price=price, **terms)
+print(f"price={price:.4f}  forward delta={delta:.4f}  implied volatility={iv:.2%}")
+```
+
+```text
+price=5.5245  forward delta=0.5176  implied volatility=20.00%
+```
+
+Browse the [Python API for prices, Greeks and implied volatility](api.md) or
+[run the offline four-option quickstart](getting_started.md).
 
 Continue with the task guide that matches your workflow:
 
 - [Price options and compute Greeks](pricing_and_greeks.md)
 - [Recover implied volatility](implied_volatility.md)
-- [Look up the complete package-root API](api.md)
 
 Use the convention and trust guides before adapting market data or measuring performance:
 

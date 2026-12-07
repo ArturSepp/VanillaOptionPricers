@@ -2,19 +2,43 @@
 myst:
   html_meta:
     description: >-
-      Choose scalar, vector, slice, grid, and chain APIs and understand Numba behavior in
-      vanilla-option-pricers.
+      Price multiple strikes at one expiry in Python. Compare NumPy broadcasting with compiled Numba slice, grid and chain functions and check the input shapes each needs.
+standalone-title: true
 ---
 
-# Array shapes and Numba behavior
+# Vectorized option pricing in Python with NumPy and Numba
 
 *Author: [Artur Sepp](https://github.com/ArturSepp) / First recorded: [2026-08-16](https://github.com/ArturSepp/VanillaOptionPricers/commit/3ca1ad578ae13f4452a50e905429ae9f48082154)*
 
 Implemented in [VanillaOptionPricers](https://github.com/ArturSepp/VanillaOptionPricers).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/VanillaOptionPricers/blob/main/CITATION.cff).
 
-Use the helper whose data layout matches the task. The package has several distinct execution
-paths; it does not promise arbitrary broadcasting across all functions.
+<a id="array-shapes-and-numba-behavior"></a>
+
+For several strikes at one expiry, pass one forward and maturity plus aligned
+strike, volatility and option-type arrays to the Numba-compiled slice pricer.
+Here the forward is 100, maturity is half a year, annual lognormal volatility is
+20% and the discount factor is 1. The output prices follow the input strike order.
+
+```python
+import numpy as np
+from vanilla_option_pricers import compute_bsm_vanilla_slice_prices
+
+strikes = np.array([90.0, 100.0, 110.0])
+prices = compute_bsm_vanilla_slice_prices(
+    ttm=0.5, forward=100.0, strikes=strikes, vols=np.full(3, 0.20),
+    optiontypes=np.array(["P", "C", "C"]), discfactor=1.0,
+)
+print(np.round(prices, 4))
+```
+
+```text
+[1.7725 5.6372 2.2112]
+```
+
+Use the five BSM `*_vector` wrappers for NumPy broadcasting. They call a scalar
+function element by element through `numpy.vectorize`. The slice, forward-grid
+and chain helpers use compiled Numba code with the shapes listed below.
 
 ## Shape contract
 
@@ -44,7 +68,6 @@ from vanilla_option_pricers import (
     compute_bsm_forward_grid_prices,
     compute_bsm_vanilla_deltas_ttms,
     compute_bsm_vanilla_price_vector,
-    compute_bsm_vanilla_slice_prices,
 )
 
 forward_matrix = np.array([[95.0], [105.0]])
@@ -53,12 +76,6 @@ vector_prices = compute_bsm_vanilla_price_vector(
     forward_matrix, strike_matrix, 0.5, 0.2, "C", 1.0
 )
 
-strikes = np.array([90.0, 100.0, 110.0])
-vols = np.array([0.2, 0.2, 0.2])
-optiontypes = np.array(["P", "C", "C"])
-slice_prices = compute_bsm_vanilla_slice_prices(
-    0.5, 100.0, strikes, vols, optiontypes
-)
 grid_prices = compute_bsm_forward_grid_prices(
     0.5, np.array([95.0, 100.0, 105.0]), 100.0, 0.2, "C"
 )
@@ -86,20 +103,20 @@ chain_deltas = compute_bsm_vanilla_deltas_ttms(
 
 print(
     f"vector_shape={vector_prices.shape} "
-    f"slice_shape={slice_prices.shape} grid_shape={grid_prices.shape}"
+    f"grid_shape={grid_prices.shape}"
 )
 print("chain_shapes=" + str([np.asarray(x).shape for x in chain_deltas]))
 print(
-    f"dtypes={vector_prices.dtype},{slice_prices.dtype},{grid_prices.dtype}"
+    f"dtypes={vector_prices.dtype},{grid_prices.dtype}"
 )
 ```
 
 Expected output:
 
 ```text
-vector_shape=(2, 3) slice_shape=(3,) grid_shape=(3,)
+vector_shape=(2, 3) grid_shape=(3,)
 chain_shapes=[(2,), (3,)]
-dtypes=float64,float64,float64
+dtypes=float64,float64
 ```
 
 Only the five BSM `*_vector` wrappers use ordinary NumPy broadcasting in this example. A
@@ -111,10 +128,9 @@ a speed advantage. Slice, grid, and chain helpers have the explicit layouts in t
 - Scalar kernels take a Python string such as `"C"` or `"P"`.
 - Pricing slice helpers accept one option code per strike; fixed-width NumPy Unicode arrays work
   in the currently tested price paths.
-- Current BSM and normal IV slice/chain compilation can fail when a fixed-width NumPy Unicode
-  array reaches the parity-conditioning assignment. Use dynamic strings, including
-  `numba.typed.List(["P", "C"])`; for a chain use an outer typed list containing one inner typed
-  string list per expiry. The [IV example](implied_volatility.md) shows that layout.
+- BSM and Bachelier IV loops accept fixed-width NumPy Unicode arrays or dynamic strings
+  in a `numba.typed.List`. For multiple expiries, pass one option-code sequence per expiry
+  in an outer typed list. See the [IV example](implied_volatility.md).
 - Validate option codes before bulk calls. Error behavior is not uniform: price/theta/digital
   functions raise for unsupported codes, normal delta returns `nan`, and current BSM non-intrinsic
   delta maps codes other than `C`/`P` to zero.

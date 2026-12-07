@@ -1,15 +1,38 @@
 ---
 myst:
   html_meta:
-    description: Complete package-root API inventory for vanilla-option-pricers.
+    description: >-
+      Find Python signatures and examples for Black-Scholes and Bachelier option prices, forward Greeks and implied volatility, from a single strike to an option chain.
+standalone-title: true
 ---
 
-# Package-root API
+# Python API for option prices, Greeks and implied volatility
 
 *Author: [Artur Sepp](https://github.com/ArturSepp) / First recorded: [2026-08-16](https://github.com/ArturSepp/VanillaOptionPricers/commit/ae0e184c55b30824bfc957ffd7eb7e3d0a9749d5)*
 
 Implemented in [VanillaOptionPricers](https://github.com/ArturSepp/VanillaOptionPricers).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/VanillaOptionPricers/blob/main/CITATION.cff).
+
+<a id="package-root-api"></a>
+
+Price a European call under the Bachelier model using a forward and strike of 100,
+a half-year maturity, a discount factor of 0.98 and annual absolute normal
+volatility of 5 price units:
+
+```python
+from vanilla_option_pricers import compute_normal_price
+
+price = compute_normal_price(
+    forward=100.0, strike=100.0, ttm=0.5, vol=5.0, discfactor=0.98, optiontype="C",
+)
+print(f"{price:.6f}")
+```
+
+The call price is **1.382264** in the same units as the forward. Jump to
+[BSM prices and Greeks](#bsm-scalar-pricing-greeks-and-digitals),
+[Bachelier prices and Greeks](#bachelier-pricing-and-greeks),
+[BSM implied volatility](#bsm-implied-volatility), or
+[Bachelier implied volatility](#bachelier-implied-volatility) for the signatures.
 
 The public import surface in `src/vanilla_option_pricers/__init__.py` contains 39 callable names.
 The signatures below preserve the current source argument order, annotations, and defaults.
