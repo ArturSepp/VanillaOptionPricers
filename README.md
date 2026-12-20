@@ -256,7 +256,10 @@ If you use VanillaOptionPricers in your research, please cite it as:
   volume={24},
   number={7},
   pages={851--869},
-  year={2024}
+  year={2024},
+  note={Preprint: https://ssrn.com/abstract=4606748},
+  doi={10.1080/14697688.2024.2364804},
+  url={https://www.tandfonline.com/doi/full/10.1080/14697688.2024.2364804}
 }
 ```
 
