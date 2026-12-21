@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vanilla-option-pricers"
-version = "2.3.0"
+version = "2.3.0.post1"
 description = "Numba-vectorised Black-Scholes-Merton and Bachelier prices, Greeks, and implied-volatility fits over NumPy arrays for quantitative research pipelines"
 readme = "README.md"
 license = "MIT"
@@ -60,7 +60,7 @@ audit = [
 
 [project.urls]
 Homepage = "https://github.com/ArturSepp/VanillaOptionPricers"
-Documentation = "https://vanillaoptionpricers.readthedocs.io"
+Documentation = "https://vanillaoptionpricers.readthedocs.io/en/latest/"
 Repository = "https://github.com/ArturSepp/VanillaOptionPricers"
 Issues = "https://github.com/ArturSepp/VanillaOptionPricers/issues"
 Changelog = "https://github.com/ArturSepp/VanillaOptionPricers/blob/main/CHANGELOG.md"

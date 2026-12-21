@@ -4,6 +4,13 @@ Entries start at 1.2.4. For earlier releases see the git log.
 
 ## [Unreleased]
 
+## [2.3.0.post1] - 2026-12-21
+
+### Fixed
+
+- Link directly to the [documentation](https://vanillaoptionpricers.readthedocs.io/en/latest/) from PyPI.
+  This post-release leaves the public API, calculations and dependencies unchanged.
+
 ## [2.3.0] - 2026-10-25
 
 ### Changed
