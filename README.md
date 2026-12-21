@@ -46,8 +46,9 @@ containers. The runtime dependency surface is limited to NumPy and Numba.
 - **Inverse-workflow branches.** The `'IC'` and `'IP'` codes select branches used in
   coin-denominated inverse-option workflows. They do not perform every quote, numeraire, or payoff
   normalisation required by a market contract; callers remain responsible for those conversions.
-  For the contract theory, see Lucic and Sepp (2024), *Valuation and Hedging of Cryptocurrency
-  Inverse Options*, Quantitative Finance, 24(7), 851–869.
+  For the contract theory, see Lucic and Sepp (2024), [*Valuation and Hedging of Cryptocurrency
+  Inverse Options*](https://www.tandfonline.com/doi/full/10.1080/14697688.2024.2364804),
+  Quantitative Finance, 24(7), 851–869.
 - **Two runtime dependencies.** NumPy and Numba; no object hierarchy, calendar, curve, pandas, or
   SciPy layer.
 
@@ -113,7 +114,7 @@ branches.
 
 | Paper | Implemented analytics | Where |
 |---|---|---|
-| Lucic, V. and Sepp, A. (2024), *Valuation and Hedging of Cryptocurrency Inverse Options*, Quantitative Finance 24(7), 851–869 | The `'IC'` and `'IP'` inverse-workflow branches of the pricing and implied-volatility functions; quote, numeraire and payoff normalisation remain with the caller | [inverse options](docs/inverse_options.md) |
+| Lucic, V. and Sepp, A. (2024), [*Valuation and Hedging of Cryptocurrency Inverse Options*](https://www.tandfonline.com/doi/full/10.1080/14697688.2024.2364804), Quantitative Finance 24(7), 851–869 | The `'IC'` and `'IP'` inverse-workflow branches of the pricing and implied-volatility functions; quote, numeraire and payoff normalisation remain with the caller | [inverse options](docs/inverse_options.md) |
 
 ## Overview
 
