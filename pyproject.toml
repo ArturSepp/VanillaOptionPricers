@@ -60,7 +60,7 @@ audit = [
 
 [project.urls]
 Homepage = "https://github.com/ArturSepp/VanillaOptionPricers"
-Documentation = "https://vanillaoptionpricers.readthedocs.io"
+Documentation = "https://vanillaoptionpricers.readthedocs.io/en/latest/"
 Repository = "https://github.com/ArturSepp/VanillaOptionPricers"
 Issues = "https://github.com/ArturSepp/VanillaOptionPricers/issues"
 Changelog = "https://github.com/ArturSepp/VanillaOptionPricers/blob/main/CHANGELOG.md"
