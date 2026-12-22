@@ -95,7 +95,7 @@ uv run --locked --only-group lint ruff check src/vanilla_option_pricers/ example
 Build the documentation with the same warning gate used in CI:
 
 ```bash
-uv sync --locked --extra docs
+uv sync --python 3.13 --locked --extra docs
 uv run --no-sync python -m sphinx -E -W --keep-going -b html docs docs/_build/html
 uv run --no-sync python -m sphinx -E -W -b linkcheck docs docs/_build/linkcheck
 ```
