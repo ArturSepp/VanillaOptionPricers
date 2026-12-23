@@ -5,6 +5,8 @@
 Implemented in [VanillaOptionPricers](https://github.com/ArturSepp/VanillaOptionPricers).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/VanillaOptionPricers/blob/main/CITATION.cff).
 
+[Publications and BibTeX](https://artursepp.github.io/ArturSepp/publications/?utm_source=github&utm_medium=readme&utm_campaign=VanillaOptionPricers&utm_content=publications) · [Research, talks and slides](https://artursepp.com/research/?utm_source=github&utm_medium=readme&utm_campaign=VanillaOptionPricers&utm_content=research)
+
 **Numba-vectorised Black-Scholes-Merton and Bachelier prices, Greeks, and implied-volatility fits
 over NumPy arrays for quantitative research pipelines**
 
