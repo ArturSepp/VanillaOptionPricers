@@ -237,7 +237,7 @@ under Windows and macOS. Root `examples/` is repository-only and excluded from t
 <!-- ===== SHARED AGENT CORE (standalone variant) — begin =====
      Generated from SHARED_AGENT_CORE.md in the maintainer's project knowledge. Do not hand-edit
      between these markers — propose the change to the maintainer instead. Variants: builder
-     (qis) / consumer / standalone. Last synced 2026-12-28, agent core v1.7 -->
+     (qis) / consumer / standalone. Last synced 2026-12-28, agent core v1.8 -->
 
 ## Domain invariants
 
@@ -257,10 +257,12 @@ under Windows and macOS. Root `examples/` is repository-only and excluded from t
 This package is standalone: it imports nothing from the stack, and its two-dependency runtime
 surface — numpy, numba — is the reason it exists. Ask before adding any dependency.
 
-**Never invent a symbol.** If a function, class, or keyword argument is not in the export
-surface of this package or of a dependency, it does not exist. Check in one line —
-`python -c "import vanilla_option_pricers as v; print([n for n in dir(v) if not n.startswith('_')])"`
-— and say a symbol is missing rather than producing code that calls it.
+**Never invent a symbol.** Set `$py` to the repository’s Python executable.
+This package has no root `__all__`. The command below prints the path to `__init__.py`.
+Follow its re-exports to check a name. If the package adds `__all__`, the command lists it.
+`& $py -c "import vanilla_option_pricers as p; print(getattr(p, '__all__', p.__file__))"`
+Check keyword arguments against the callable’s signature. Report missing symbols
+before writing code that depends on them.
 
 ## Verification loop
 
