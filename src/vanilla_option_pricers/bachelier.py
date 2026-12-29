@@ -27,6 +27,7 @@ from typing import Union
 from numba.typed import List
 
 # vanilla_option_pricers
+from vanilla_option_pricers._chain import _chain_iv_inputs
 from vanilla_option_pricers.utils import ncdf, npdf, ncdf_inv
 from vanilla_option_pricers._black_special import _yprime
 
@@ -616,6 +617,7 @@ def infer_normal_ivols_from_slice_prices(ttm: float,
     return model_vol_ttm
 
 
+@_chain_iv_inputs
 @njit(cache=False, fastmath=True)
 def infer_normal_ivols_from_chain_prices(ttms: np.ndarray,
                                          forwards: np.ndarray,

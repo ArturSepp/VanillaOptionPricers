@@ -27,6 +27,7 @@ from typing import Union
 from numba.typed import List
 
 # vanilla_option_pricers
+from vanilla_option_pricers._chain import _chain_iv_inputs
 from vanilla_option_pricers.utils import ncdf, npdf, ncdf_inv
 from vanilla_option_pricers._black import (
     _implied_total_vol, _log_moneyness, _normalised_black,
@@ -881,6 +882,7 @@ def infer_bsm_ivols_from_slice_prices(ttm: float,
     return model_vol_ttm
 
 
+@_chain_iv_inputs
 @njit
 def infer_bsm_ivols_from_model_chain_prices(ttms: np.ndarray,
                                             forwards: np.ndarray,
