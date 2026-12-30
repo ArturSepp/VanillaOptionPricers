@@ -11,6 +11,11 @@ on:
         type: boolean
         default: false
   workflow_dispatch:
+    inputs:
+      online:
+        description: Check external documentation links
+        type: boolean
+        default: true
 
 env:
   UV_HTTP_RETRIES: "5"
@@ -39,5 +44,5 @@ jobs:
 
     - name: Check documentation links
 
-      if: inputs.online || github.event_name == 'workflow_dispatch'
+      if: inputs.online
       run: uv run --no-sync python -m sphinx -E -W -b linkcheck docs docs/_build/linkcheck
