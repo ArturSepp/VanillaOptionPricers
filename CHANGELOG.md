@@ -4,6 +4,12 @@ Entries start at 1.2.4. For earlier releases see the git log.
 
 ## [Unreleased]
 
+### Added
+
+- `compute_bsm_inverse_price`, `infer_bsm_implied_vol_from_inverse_price` and
+  `compute_bsm_premium_adjusted_delta` price, invert and hedge coin quotes in the
+  forward numeraire without a discount factor.
+
 ### Changed
 
 - Require Docutils 0.23.1 or later to address CVE-2026-144963 and CVE-2026-144966.

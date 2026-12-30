@@ -13,6 +13,10 @@ Put-call parity: C - P = discfactor * (F - K).
 optiontype is one of 'C', 'P' (vanilla) or 'IC', 'IP' (inverse); inverse types share
 the vanilla payoff branch here.
 
+Explicit inverse quotes use the forward numeraire, with no discount factor.
+The coin price is V(D=1)/F and the premium-adjusted delta is phi*(K/F)*N(phi*d2),
+where phi is +1 for a call and -1 for a put.
+
 Numba loops over aligned numpy arrays are used in preference to `np.vectorize` for the
 slice/chain helpers; per-scalar functions also expose `np.vectorize` wrappers.
 
@@ -960,6 +964,176 @@ def infer_bsm_ivols_from_model_chain_prices(ttms: np.ndarray,
                                                    optiontype=optiontype)
         model_vol_ttms.append(model_vol)
     return model_vol_ttms
+
+
+@njit
+def compute_bsm_inverse_price(forward: float,
+                              strike: float,
+                              ttm: float,
+                              vol: float,
+                              optiontype: str = 'C'
+                              ) -> float:
+    """
+    price a vanilla option in units of the underlying per unit of notional.
+
+    The dimensionless quote is V(F, K, T, vol, D=1) / F in the forward numeraire.
+
+    Parameters
+    ----------
+    forward : float
+        positive forward F.
+    strike : float
+        positive strike K in the same units as F.
+    ttm : float
+        time to maturity T in years.
+    vol : float
+        annualised lognormal volatility.
+    optiontype : str, default 'C'
+        'C' or 'IC' for a call, 'P' or 'IP' for a put.
+
+    Returns
+    -------
+    float
+        inverse price, or NaN for non-positive F or K.
+
+    Raises
+    ------
+    NotImplementedError
+        for an unknown option code.
+    """
+    if optiontype not in ('C', 'IC', 'P', 'IP'):
+        raise NotImplementedError("optiontype")
+    if forward <= 0.0 or strike <= 0.0:
+        return np.nan
+    return compute_bsm_vanilla_price(forward=forward,
+                                     strike=strike,
+                                     ttm=ttm,
+                                     vol=vol,
+                                     optiontype=optiontype,
+                                     discfactor=1.0) / forward
+
+
+@njit
+def infer_bsm_implied_vol_from_inverse_price(forward: float,
+                                             ttm: float,
+                                             strike: float,
+                                             given_price: float,
+                                             optiontype: str = 'C',
+                                             tol: float = 1e-8,
+                                             vol_lower: float = 0.01,
+                                             vol_upper: float = 5.0,
+                                             max_iters: int = 100,
+                                             is_bounds_to_nan: bool = True
+                                             ) -> float:
+    """
+    infer annualised lognormal volatility from a coin quote in the forward numeraire.
+
+    Solve V(F, K, T, vol, D=1) = F * given_price with the vanilla Black solver.
+
+    Parameters
+    ----------
+    forward : float
+        positive forward F.
+    ttm : float
+        time to maturity T in years.
+    strike : float
+        positive strike K in the same units as F.
+    given_price : float
+        dimensionless premium in units of the underlying per unit of notional.
+    optiontype : str, default 'C'
+        'C' or 'IC' for a call, 'P' or 'IP' for a put.
+    tol : float, default 1e-8
+        absolute volatility tolerance.
+    vol_lower : float, default 0.01
+        lower volatility bound.
+    vol_upper : float, default 5.0
+        upper volatility bound.
+    max_iters : int, default 100
+        maximum solver iterations.
+    is_bounds_to_nan : bool, default True
+        return NaN for an unbracketed price. False selects the corresponding bound.
+
+    Returns
+    -------
+    float
+        annualised implied volatility, or NaN for non-positive F or K.
+
+    Raises
+    ------
+    NotImplementedError
+        for an unknown option code.
+    """
+    if optiontype not in ('C', 'IC', 'P', 'IP'):
+        raise NotImplementedError("optiontype")
+    if forward <= 0.0 or strike <= 0.0:
+        return np.nan
+    return infer_bsm_implied_vol(forward=forward,
+                                 ttm=ttm,
+                                 strike=strike,
+                                 given_price=given_price * forward,
+                                 discfactor=1.0,
+                                 optiontype=optiontype,
+                                 tol=tol,
+                                 vol_lower=vol_lower,
+                                 vol_upper=vol_upper,
+                                 max_iters=max_iters,
+                                 is_bounds_to_nan=is_bounds_to_nan)
+
+
+@njit
+def compute_bsm_premium_adjusted_delta(ttm: float,
+                                       forward: float,
+                                       strike: float,
+                                       vol: float,
+                                       optiontype: str
+                                       ) -> float:
+    """
+    compute the forward delta net of the premium held in the underlying.
+
+    With phi = +1 for a call and -1 for a put, the forward-numeraire formula is::
+
+        s = vol * sqrt(T)
+        d2 = log(F / K) / s - s / 2
+        delta = phi * (K / F) * N(phi * d2)
+
+    Parameters
+    ----------
+    ttm : float
+        time to maturity T in years.
+    forward : float
+        positive forward F.
+    strike : float
+        positive strike K in the same units as F.
+    vol : float
+        annualised lognormal volatility.
+    optiontype : str
+        'C' or 'IC' for a call, 'P' or 'IP' for a put.
+
+    Returns
+    -------
+    float
+        dimensionless delta, or NaN for non-positive F or K. At the intrinsic
+        limit this is phi * K / F if phi * (F - K) >= 0 and zero otherwise.
+
+    Raises
+    ------
+    NotImplementedError
+        for an unknown option code.
+    """
+    if optiontype == 'C' or optiontype == 'IC':
+        phi = 1.0
+    elif optiontype == 'P' or optiontype == 'IP':
+        phi = -1.0
+    else:
+        raise NotImplementedError("optiontype")
+    if forward <= 0.0 or strike <= 0.0:
+        return np.nan
+    ratio = strike / forward
+    if is_intrinsic(ttm=ttm, vol=vol):
+        return phi * ratio if phi * (forward - strike) >= 0.0 else 0.0
+    s = vol * np.sqrt(ttm)
+    d2 = _log_moneyness(forward, strike) / s - 0.5 * s
+    return phi * ratio * ncdf(phi * d2)
 
 
 """

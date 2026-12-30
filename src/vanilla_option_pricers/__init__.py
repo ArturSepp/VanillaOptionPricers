@@ -10,6 +10,9 @@ https://github.com/ArturSepp/VanillaOptionPricers
 
 from vanilla_option_pricers.black_scholes import (
     compute_bsm_vanilla_price,
+    compute_bsm_inverse_price,
+    infer_bsm_implied_vol_from_inverse_price,
+    compute_bsm_premium_adjusted_delta,
     compute_bsm_vanilla_slice_deltas,
     compute_bsm_vanilla_slice_prices,
     compute_bsm_forward_grid_prices,
