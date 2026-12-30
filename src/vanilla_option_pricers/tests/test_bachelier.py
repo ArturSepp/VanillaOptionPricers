@@ -16,6 +16,9 @@ from vanilla_option_pricers.bachelier import (
     compute_normal_delta,
     compute_normal_delta_to_strike,
     compute_normal_price,
+    compute_normal_vega,
+    compute_normal_gamma,
+    compute_normal_theta,
     compute_normal_slice_prices,
     compute_normal_slice_vegas,
     infer_normal_implied_vol,
@@ -154,3 +157,79 @@ def test_chain_iv_solver_accepts_fixed_width_optiontype_arrays():
     )
 
     np.testing.assert_allclose(inferred[0], vol, rtol=0.0, atol=2.0e-7)
+
+
+def test_scalar_greek_values() -> None:
+    """Check absolute vega, undiscounted gamma and theta at two rates."""
+    args = dict(ttm=0.5, forward=100., strike=102., vol=5.)
+    assert compute_normal_vega(**args) == pytest.approx(0.2403853247, abs=1e-9)
+    assert compute_normal_gamma(**args) == pytest.approx(0.0961541299, abs=1e-9)
+    args["discfactor"] = 0.98
+    assert compute_normal_vega(**args) == pytest.approx(0.2355776182, abs=1e-9)
+    theta = compute_normal_theta(optiontype="C", **args)
+    assert theta == pytest.approx(-1.1778880911, abs=1e-9)
+    for code, expected in (("C", -2.2735305712), ("P", 1.7248694288)):
+        value = compute_normal_theta(optiontype=code, discount_rate=0.04, **args)
+        assert value == pytest.approx(expected, abs=1e-9)
+        assert compute_normal_theta(optiontype="I" + code, discount_rate=0.04, **args) == value
+    with pytest.raises(NotImplementedError, match="^optiontype$"):
+        compute_normal_theta(optiontype="X", **args)
+
+
+@pytest.mark.parametrize("ttm, vol", [(0., 5.), (1., 0.), (-1., 5.), (1., -5.), (1., np.nan)])
+def test_scalar_greek_limits(ttm: float, vol: float) -> None:
+    """Preserve the normal model's NaN and zero-diffusion conventions."""
+    args = dict(ttm=ttm, forward=100., strike=102., vol=vol)
+    values = (compute_normal_vega(**args), compute_normal_gamma(**args),
+              compute_normal_theta(optiontype="P", discount_rate=0.04, **args))
+    if np.isnan(vol):
+        assert np.isnan(values).all()
+    else:
+        assert values == (0., 0., 0.)
+
+
+@pytest.mark.parametrize("forward, strike, ttm, vol, discfactor",
+                         CASES + [(-0.01, 0., 1., 0.01, 0.99)])
+def test_scalar_vega_gamma_differences(forward: float,
+                                       strike: float,
+                                       ttm: float,
+                                       vol: float,
+                                       discfactor: float) -> None:
+    """Differentiate the discounted price in vol and the undiscounted price twice in F."""
+    args = dict(forward=forward, ttm=ttm, strike=strike, vol=vol)
+    slice_vega = compute_normal_slice_vegas(ttm=ttm, forward=forward,
+                                           strikes=np.array([strike]), vols=np.array([vol]))
+    assert compute_normal_vega(**args) == slice_vega[0]
+    h = vol * 1e-5
+    prices = [compute_normal_price(forward=forward, strike=strike, ttm=ttm, vol=v,
+                                   discfactor=discfactor) for v in (vol - h, vol + h)]
+    vega = (prices[1] - prices[0]) / (2 * h)
+    assert compute_normal_vega(discfactor=discfactor, **args) == pytest.approx(vega, rel=3.4e-8)
+    h = 3e-4 * vol * np.sqrt(ttm)
+    down, mid, up = [compute_normal_price(forward=f, strike=strike, ttm=ttm, vol=vol)
+                     for f in (forward - h, forward, forward + h)]
+    gamma = (up - 2 * mid + down) / h**2
+    assert compute_normal_gamma(**args) == pytest.approx(gamma, rel=4.6e-7)
+
+
+@pytest.mark.parametrize("forward, strike, ttm, vol, discfactor", CASES)
+def test_theta_parity_and_difference(forward: float,
+                                     strike: float,
+                                     ttm: float,
+                                     vol: float,
+                                     discfactor: float) -> None:
+    """At fixed spot, theta(call) - theta(put) = -r D K."""
+    rate = -np.log(discfactor) / ttm
+    spot = forward * discfactor
+    args = dict(ttm=ttm, forward=forward, strike=strike, vol=vol, discfactor=discfactor,
+                discount_rate=rate)
+    call = compute_normal_theta(optiontype="C", **args)
+    put = compute_normal_theta(optiontype="P", **args)
+    assert call - put == pytest.approx(-rate * discfactor * strike, abs=1e-12)
+    h = 1e-5 * ttm
+    for code, theta in (("C", call), ("P", put)):
+        down, up = [compute_normal_price(forward=spot * np.exp(rate * t), ttm=t, vol=vol,
+                                         strike=strike, optiontype=code,
+                                         discfactor=np.exp(-rate * t))
+                    for t in (ttm - h, ttm + h)]
+        assert theta == pytest.approx((down - up) / (2 * h), rel=4.9e-8)

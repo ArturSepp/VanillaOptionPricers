@@ -371,6 +371,138 @@ def compute_normal_deltas_ttms(ttms: np.ndarray,
     return deltas_ttms
 
 
+@njit
+def compute_normal_vega(ttm: float,
+                        forward: float,
+                        strike: float,
+                        vol: float,
+                        discfactor: float = 1.0
+                        ) -> float:
+    """
+    compute Bachelier vega per unit of absolute normal volatility.
+
+    With d = (F - K) / (vol * sqrt(T)), vega = D * n(d) * sqrt(T).
+
+    Parameters
+    ----------
+    ttm : float
+        time to maturity T in years.
+    forward : float
+        forward F, which can be negative.
+    strike : float
+        strike K in forward units.
+    vol : float
+        annualised absolute normal volatility in forward units.
+    discfactor : float, default 1.0
+        discount factor D.
+
+    Returns
+    -------
+    float
+        discounted vega, zero for non-positive maturity or volatility.
+    """
+    if ttm <= 0.0 or vol <= 0.0:
+        return 0.0
+    sqrt_t = np.sqrt(ttm)
+    d = (forward - strike) / (vol * sqrt_t)
+    return discfactor * npdf(d) * sqrt_t
+
+
+@njit
+def compute_normal_gamma(ttm: float,
+                         forward: float,
+                         strike: float,
+                         vol: float
+                         ) -> float:
+    """
+    compute undiscounted Bachelier forward gamma.
+
+    For s = vol * sqrt(T) and d = (F - K) / s, gamma = n(d) / s.
+
+    Parameters
+    ----------
+    ttm : float
+        time to maturity T in years.
+    forward : float
+        forward F, which can be negative.
+    strike : float
+        strike K in forward units.
+    vol : float
+        annualised absolute normal volatility in forward units.
+
+    Returns
+    -------
+    float
+        gamma in reciprocal forward units, zero for non-positive maturity or volatility.
+    """
+    if ttm <= 0.0 or vol <= 0.0:
+        return 0.0
+    sdev = vol * np.sqrt(ttm)
+    return npdf((forward - strike) / sdev) / sdev
+
+
+@njit
+def compute_normal_theta(ttm: float,
+                         forward: float,
+                         strike: float,
+                         vol: float,
+                         optiontype: str,
+                         discfactor: float = 1.0,
+                         discount_rate: float = 0.0
+                         ) -> float:
+    """
+    compute Bachelier calendar theta at fixed spot.
+
+    For F = spot * exp(r*T), D = exp(-r*T) and phi = +1 (call) or -1 (put)::
+
+        s = vol * sqrt(T)
+        d = (F - K) / s
+        theta = -D * vol * n(d) / (2 * sqrt(T)) + r * D * (s * n(d) - phi * K * N(phi * d))
+
+    Parameters
+    ----------
+    ttm : float
+        time to maturity T in years.
+    forward : float
+        forward F, which can be negative.
+    strike : float
+        strike K in forward units.
+    vol : float
+        annualised absolute normal volatility in forward units.
+    optiontype : str
+        'C' or 'IC' for a call, 'P' or 'IP' for a put.
+    discfactor : float, default 1.0
+        discount factor D.
+    discount_rate : float, default 0.0
+        annual continuously compounded rate r.
+
+    Returns
+    -------
+    float
+        negative maturity derivative in price units per year, zero for
+        non-positive maturity or volatility.
+
+    Raises
+    ------
+    NotImplementedError
+        for an unknown option code.
+    """
+    if optiontype == 'C' or optiontype == 'IC':
+        phi = 1.0
+    elif optiontype == 'P' or optiontype == 'IP':
+        phi = -1.0
+    else:
+        raise NotImplementedError("optiontype")
+    if ttm <= 0.0 or vol <= 0.0:
+        return 0.0
+    sqrt_t = np.sqrt(ttm)
+    sdev = vol * sqrt_t
+    d = (forward - strike) / sdev
+    density = npdf(d)
+    decay = -discfactor * vol * density / (2.0 * sqrt_t)
+    return decay + discount_rate * discfactor * (sdev * density - phi * strike * ncdf(phi * d))
+
+
 @njit(cache=False)
 def compute_normal_slice_vegas(ttm: float,
                                forward: float,

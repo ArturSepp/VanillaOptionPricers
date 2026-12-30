@@ -9,6 +9,9 @@ Entries start at 1.2.4. For earlier releases see the git log.
 - `compute_bsm_inverse_price`, `infer_bsm_implied_vol_from_inverse_price` and
   `compute_bsm_premium_adjusted_delta` price, invert and hedge coin quotes in the
   forward numeraire without a discount factor.
+- `compute_normal_vega`, `compute_normal_gamma` and `compute_normal_theta` return
+  one-option Bachelier sensitivities. Vega and theta take a discount factor.
+  Forward gamma is undiscounted.
 
 ### Changed
 
