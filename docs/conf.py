@@ -18,8 +18,8 @@ author = "Artur Sepp"
 copyright = "2026, Artur Sepp"
 release = metadata["version"]
 
-extensions = ["myst_parser"]
-myst_enable_extensions = ["colon_fence"]
+extensions = ["myst_parser", "sphinx.ext.autodoc", "sphinx.ext.napoleon"]
+myst_enable_extensions = ["colon_fence", "dollarmath"]
 myst_heading_anchors = 3
 
 templates_path = ["_templates"]

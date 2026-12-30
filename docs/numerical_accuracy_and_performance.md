@@ -3,7 +3,7 @@ myst:
   html_meta:
     description: >-
       Understand approximation, implied-volatility, intrinsic-boundary, and cold-versus-warm
-      timing behavior in vanilla-option-pricers.
+      timing behaviour in vanilla-option-pricers.
 ---
 
 # Numerical accuracy and performance
@@ -26,11 +26,11 @@ The package avoids SciPy so the numerical helpers can compile under Numba:
 | `npdf` | Direct `exp(-x*x/2) / sqrt(2*pi)` evaluation. | Subject to ordinary floating-point underflow in extreme tails. |
 | Internal `ncdf_inv` / `inv_erf` | Acklam piecewise rational normal quantile plus one lower-tail Halley refinement; `inv_erf` adds a central series and tail-stable mapping. | Near-double-precision delta-to-strike conversion across the representable probability range. |
 
-The distribution ufuncs, stable Black kernels, Bachelier scalar price, and scalar IV solvers
-do not enable Numba `fastmath`. Some existing Greek and array helpers retain it. Do not assume
-bitwise identity across platforms: special functions and generated machine code can differ.
+No function uses Numba `fastmath`. Removing that flag can change the last digits
+of Bachelier slice and chain results. A missing normal volatility at positive
+maturity gives NaN regardless of call order. Platform maths libraries can differ.
 
-The unreleased Black kernel uses normalized OTM prices, small-volatility and asymptotic
+The Black kernel introduced in 2.3.0 uses normalised out-of-the-money (OTM) prices, small-volatility and asymptotic
 expansions, and scaled complementary error functions from Jaeckel's 2024 reference source.
 Bachelier time value uses a stable approximation to the OTM price divided by its Gaussian density.
 Independent fixtures were generated with mpmath at 110 decimal digits from the defining
@@ -62,7 +62,8 @@ vol = 0.2
 sdev = vol * np.sqrt(ttm)
 delta_grid = np.array([0.001, 0.01, 0.1, 0.9, 0.99, 0.999])
 approx_strikes = np.array(
-    [compute_bsm_strike_from_delta(ttm, forward, float(d), vol) for d in delta_grid]
+    [compute_bsm_strike_from_delta(ttm=ttm, forward=forward, delta=float(d), vol=vol)
+     for d in delta_grid]
 )
 reference_strikes = np.array(
     [
@@ -77,17 +78,17 @@ strike_rel_error = np.max(
 )
 
 intrinsic = compute_bsm_vanilla_price(
-    105.0, 100.0, 0.0, 0.2, "C", 0.95
+    forward=105.0, strike=100.0, ttm=0.0, vol=0.2, optiontype="C", discfactor=0.95
 )
-outside = infer_bsm_implied_vol(100.0, 1.0, 100.0, 1e6)
+outside = infer_bsm_implied_vol(forward=100.0, ttm=1.0, strike=100.0, given_price=1e6)
 zero_iterations = infer_bsm_implied_vol(
-    100.0, 1.0, 100.0, 10.0, max_iters=0
+    forward=100.0, ttm=1.0, strike=100.0, given_price=10.0, max_iters=0
 )
 
 print(
-    f"ncdf_max_abs={cdf_error:.3e} "
-    f"strike_max_abs={strike_abs_error:.3e} "
-    f"strike_max_rel={strike_rel_error:.3e}"
+    f"cdf_below_1e-15={cdf_error < 1e-15} "
+    f"strike_abs_below_1e-12={strike_abs_error < 1e-12} "
+    f"strike_rel_below_1e-14={strike_rel_error < 1e-14}"
 )
 print(
     f"bsm_intrinsic={intrinsic:.6f} "
@@ -99,7 +100,7 @@ print(f"zero_iters={zero_iterations:.6f}")
 Expected output in the verified environment:
 
 ```text
-ncdf_max_abs=5.551e-17 strike_max_abs=2.842e-14 strike_max_rel=2.025e-16
+cdf_below_1e-15=True strike_abs_below_1e-12=True strike_rel_below_1e-14=True
 bsm_intrinsic=4.750000 unbracketed_is_nan=True
 zero_iters=2.505000
 ```
@@ -116,12 +117,12 @@ it does not establish convergence.
 BSM `is_intrinsic` is true when `ttm <= 0`, `vol <= 0`, or `vol` is `nan`.
 
 - BSM vanilla price returns `discfactor * max(F-K, 0)` or
-  `discfactor * max(K-F, 0)` on that branch (corrected in the unreleased version).
+  `discfactor * max(K-F, 0)` on that branch (corrected in 2.3.0).
 - BSM delta returns its raw `0`, `1`, or `-1` limit; gamma, vega, and theta return zero. Digital
   price returns a raw `0`/`1` indicator.
 - Bachelier scalar pricing also returns discounted intrinsic for nonpositive maturity or
-  volatility. Zero and negative forwards remain supported. Its other analytics still require
-  the positive-standard-deviation domain documented by their individual functions.
+  volatility. Zero and negative forwards remain supported. Scalar vega, gamma and theta return
+  zero at these boundaries. Use a positive standard deviation for the normal delta.
 
 These are numerical boundary conventions, not settlement-policy recommendations. Callers own
 expiry and settlement handling; the Greek and digital boundary conventions are unchanged.
@@ -148,7 +149,8 @@ inspect the price residual. See the [IV workflow](implied_volatility.md) and
 
 ## Cold and warm timing
 
-First-call Numba compilation is separate from warm execution. A reproducible timing report must
+A first call can load a compiled signature from disk. For a cold measurement
+start with an empty `NUMBA_CACHE_DIR`. See [the cache guide](array_shapes_and_numba.md#first-call-compilation). A reproducible timing report must
 record hardware, OS, Python, NumPy, Numba and package versions; function and signature; array
 shape and dtype; random seed or fixed inputs; warm-up policy; repetitions; and reported statistic.
 Measure cold latency in a fresh process, then warm the exact signature before repeated timing.
@@ -156,7 +158,7 @@ Measure cold latency in a fresh process, then warm the exact signature before re
 `examples/performance/bsm_speed.py` is a development diagnostic, not a CI correctness gate or a
 universal benchmark. It prices a fixed 61-strike call chain with forward `100`, six-month
 maturity, discount factor `0.98`, and an approximately 20% volatility smile. It prints three
-sample prices, the first-call time including Numba compilation, the median warm time across five
+sample prices, the first-call time including cache loading or compilation, the median warm time across five
 repeats of 1,000 chains, and warm option prices per second. It also times the same inputs through
 the compiled slice function and the `numpy.vectorize` convenience wrapper, checks that their
 prices agree, reports their warm speed ratio, and records the platform and package versions. No

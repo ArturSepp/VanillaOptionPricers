@@ -42,21 +42,23 @@ and chain helpers use compiled Numba code with the shapes listed below.
 
 ## Shape contract
 
-| Path | Inputs | Output | Execution behavior |
+| Path | Inputs | Output | Execution behaviour |
 |---|---|---|---|
 | Scalar | Python/NumPy scalars plus one Python option-code string | Scalar | Numba compiles a signature on first use. |
 | Five BSM `*_vector` wrappers | NumPy-broadcastable scalar arguments | Broadcast array | `numpy.vectorize` calls the scalar dispatcher element by element. |
-| Slice | One scalar maturity/forward plus aligned 1-D strike, vol, type, or price containers | One array shaped like the allocation input, normally strikes | Numba-compiled loop or array expression. |
+| Slice | One scalar maturity/forward plus aligned 1-D strike, vol, type, or price containers | One array aligned with the strikes | Numba-compiled loop or array expression. |
 | Forward grid | One option contract plus a 1-D forward array | Array shaped like `forwards` | Numba-compiled loop. |
 | Chain | Aligned `ttms`, `forwards`, and sometimes `discfactors`; one typed slice per expiry | `numba.typed.List` of arrays | Numba-compiled outer and inner loops. |
 
-Slice and chain helpers use `zip` and do not run a schema-validation pass. Unequal lengths can
-truncate iteration and leave preallocated output entries unchanged. Validate every aligned
-dimension before calling.
+Price, delta and implied-volatility arrays use `float64`, including for integer
+or `float32` strikes and forward grids. Use one-dimensional `float64` inputs to
+preserve precision before the call.
 
-Many compiled helpers allocate with `np.zeros_like(strikes)` or `np.zeros_like(forwards)`. Use
-floating-point numeric arrays: integer allocation inputs can cause computed prices or Greeks to
-be cast back to integers. One-dimensional `float64` arrays are the conservative default.
+The slice pricers, BSM delta slice, slice IV solvers and all chain loops check
+lengths before iterating. Unequal lengths raise `ValueError`, including a mismatch
+inside an expiry. The array expressions for normal slice delta and slice vegas
+still require compatible shapes. Both chain IV solvers also accept Python lists
+of per-expiry arrays and convert the outer lists for Numba.
 
 ## Executed shape example
 
@@ -73,11 +75,11 @@ from vanilla_option_pricers import (
 forward_matrix = np.array([[95.0], [105.0]])
 strike_matrix = np.array([[90.0, 100.0, 110.0]])
 vector_prices = compute_bsm_vanilla_price_vector(
-    forward_matrix, strike_matrix, 0.5, 0.2, "C", 1.0
+    forward=forward_matrix, strike=strike_matrix, ttm=0.5, vol=0.2, optiontype="C", discfactor=1.0
 )
 
 grid_prices = compute_bsm_forward_grid_prices(
-    0.5, np.array([95.0, 100.0, 105.0]), 100.0, 0.2, "C"
+    ttm=0.5, forwards=np.array([95.0, 100.0, 105.0]), strike=100.0, vol=0.2, optiontype="C"
 )
 
 ttms = np.array([0.25, 0.50])
@@ -98,7 +100,8 @@ for strike_slice, vol_slice, type_slice in (
     optiontypes_ttms.append(type_slice)
 
 chain_deltas = compute_bsm_vanilla_deltas_ttms(
-    ttms, forwards, strikes_ttms, vols_ttms, optiontypes_ttms
+    ttms=ttms, forwards=forwards, strikes_ttms=strikes_ttms,
+    vols_ttms=vols_ttms, optiontypes_ttms=optiontypes_ttms
 )
 
 print(
@@ -131,21 +134,62 @@ a speed advantage. Slice, grid, and chain helpers have the explicit layouts in t
 - BSM and Bachelier IV loops accept fixed-width NumPy Unicode arrays or dynamic strings
   in a `numba.typed.List`. For multiple expiries, pass one option-code sequence per expiry
   in an outer typed list. See the [IV example](implied_volatility.md).
-- Validate option codes before bulk calls. Error behavior is not uniform: price/theta/digital
-  functions raise for unsupported codes, normal delta returns `nan`, and current BSM non-intrinsic
-  delta maps codes other than `C`/`P` to zero.
+- Unknown option codes raise `NotImplementedError("optiontype")` in the vanilla
+  price and delta kernels. See the [delta conventions](inverse_options.md#what-ic-and-ip-actually-change)
+  for `IC` and `IP`.
+
+## Calling from your own Numba function
+
+Compile the loop around the pricer when a calibration objective evaluates many
+strikes. This example sums squared errors in price units squared for three calls
+with a common annualised volatility and a discount factor of one.
+
+```python
+import numpy as np
+from numba import njit
+import vanilla_option_pricers as vop
+
+@njit
+def squared_error(vol: float, forward: float, strikes: np.ndarray,
+                  ttm: float, quotes: np.ndarray) -> float:
+    """Sum squared call price errors at one expiry in years."""
+    error = 0.0
+    for i in range(strikes.size):
+        price = vop.compute_bsm_vanilla_price(
+            forward=forward, strike=strikes[i], ttm=ttm, vol=vol, optiontype="C", discfactor=1.0
+        )
+        error += (price - quotes[i]) ** 2
+    return error
+
+value = squared_error(vol=0.2, forward=100.0, strikes=np.array([90.0, 100.0, 110.0]),
+                      ttm=0.5, quotes=np.array([11.8, 5.6, 2.2]))
+print(f"{value:.10f}")
+```
+
+```text
+0.0022690989
+```
+
+The scalar pricing, Greek and IV kernels are Numba dispatchers. Call
+`compute_bsm_strike_from_delta`, `compute_normal_delta_to_strike` and the five
+BSM `*_vector` conveniences from Python. They are ordinary Python functions or
+NumPy wrappers. The public chain IV functions `infer_bsm_ivols_from_model_chain_prices`
+and `infer_normal_ivols_from_chain_prices` are also Python wrappers. Both remain
+callable inside your own `@njit` function with typed containers. The distribution
+function `ncdf` is a Numba vectorised ufunc.
 
 ## First-call compilation
 
-The scalar, slice, grid, and chain kernels are Numba dispatchers. The first call for each new
-combination of argument types compiles native code; later calls with the same signature are warm.
-Changing a float to an integer, changing array dtype, or changing a container type can create a
-new signature or a typing failure. The current decorators do not provide a persistent disk-cache
-contract, so a new Python process should be treated as cold.
+Numba caches compiled signatures on disk, usually under `__pycache__` next to the
+source or in a user cache for a read-only installation. Set `NUMBA_CACHE_DIR`
+before importing the package to choose a writable directory outside the source tree.
+Changing an argument dtype or a container type can require a new signature.
+A fresh process can load a matching cached signature. No kernel uses `fastmath`.
 
-Do not compare a cold Numba call with a warm call or with a `numpy.vectorize` wrapper and label the
-difference as algorithmic performance. See [numerical accuracy and timing](numerical_accuracy_and_performance.md)
-for the measurement contract.
+Numba may reuse a compiled caller after you edit a callee in a different file.
+Clear this project's Numba cache after changing shared kernels, particularly
+`_black.py`, `_black_special.py` or `utils.py`. Use a fresh cache to measure
+compilation separately from [warm execution](numerical_accuracy_and_performance.md).
 
 See the [pricing guide](pricing_and_greeks.md), [API inventory](api.md),
 [BSM source](https://github.com/ArturSepp/VanillaOptionPricers/blob/main/src/vanilla_option_pricers/black_scholes.py),

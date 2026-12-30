@@ -25,14 +25,14 @@ rates, dividends, discount curves, calendars, or settlement conventions.
 | `strike` | `float`, same units as `forward` | Strike (K). BSM requires a positive strike. |
 | `ttm` | `float`, years | Time to maturity (T). Documented examples use positive values. |
 | `vol` for BSM | `float`, annualised decimal | Lognormal volatility; `0.20` means 20%. |
-| `vol` for Bachelier | positive `float`, annualised price/rate units | Absolute normal volatility; the period standard deviation is (vol\sqrt{T}). |
-| `discfactor` | `float`, default `1.0` | Discount factor (D), conventionally (\exp(-rT)). |
-| `optiontype` | `str` | `"C"` or `"P"` for the documented vanilla workflows. `"IC"` and `"IP"` select the corresponding internal payoff branch, but their quote and numeraire conversion is caller-owned and documented separately in V4b. |
-| `discount_rate` | `float`, default `0.0` | Continuously compounded (r), used only by BSM theta's rate term. |
+| `vol` for Bachelier | positive `float`, annualised price/rate units | Absolute normal volatility; the period standard deviation is $\sigma_N\sqrt{T}$. |
+| `discfactor` | `float`, default `1.0` | Discount factor (D), conventionally $\exp(-rT)$. |
+| `optiontype` | `str` | Use `"C"` or `"P"` for vanilla options. See [coin quotes](inverse_options.md) for `"IC"` and `"IP"`. |
+| `discount_rate` | `float`, default `0.0` | Annual continuously compounded rate $r$ for BSM and normal theta. |
 
-Black-Scholes-Merton uses (D(FN(d_1)-KN(d_2))) for a call and the corresponding put expression.
+Black-Scholes-Merton uses $D(FN(d_1)-KN(d_2))$ for a call and the corresponding put expression.
 Bachelier uses annualised absolute normal volatility. Both models satisfy
-(C-P=D(F-K)) for consistent inputs.
+$C-P=D(F-K)$ for consistent inputs.
 
 ## First pricing and Greek result
 
@@ -60,21 +60,23 @@ discfactor = np.exp(-rate * ttm)
 strike = 105.0
 vol = 0.20
 
-call = compute_bsm_vanilla_price(forward, strike, ttm, vol, "C", discfactor)
-put = compute_bsm_vanilla_price(forward, strike, ttm, vol, "P", discfactor)
-delta_f = compute_bsm_vanilla_delta(ttm, forward, strike, vol, "C", discfactor)
-vega = compute_bsm_vanilla_vega(ttm, forward, strike, vol, discfactor)
-gamma_f = compute_bsm_vanilla_gamma(ttm, forward, strike, vol)
+terms = dict(forward=forward, strike=strike, ttm=ttm)
+call = compute_bsm_vanilla_price(vol=vol, optiontype="C", discfactor=discfactor, **terms)
+put = compute_bsm_vanilla_price(vol=vol, optiontype="P", discfactor=discfactor, **terms)
+delta_f = compute_bsm_vanilla_delta(vol=vol, optiontype="C", discfactor=discfactor, **terms)
+vega = compute_bsm_vanilla_vega(vol=vol, discfactor=discfactor, **terms)
+gamma_f = compute_bsm_vanilla_gamma(vol=vol, **terms)
 theta = compute_bsm_vanilla_theta(
-    ttm, forward, strike, vol, "C", discfactor, rate
+    vol=vol, optiontype="C", discfactor=discfactor, discount_rate=rate, **terms
 )
-normal_call = compute_normal_price(forward, strike, ttm, 20.0, discfactor, "C")
+normal_call = compute_normal_price(vol=20.0, discfactor=discfactor, optiontype="C", **terms)
 
 strikes = np.array([95.0, 100.0, 105.0])
 vols = np.array([0.18, 0.20, 0.22])
 optiontypes = np.array(["P", "C", "C"])
 slice_prices = compute_bsm_vanilla_slice_prices(
-    ttm, forward, strikes, vols, optiontypes, discfactor
+    ttm=ttm, forward=forward, strikes=strikes, vols=vols, optiontypes=optiontypes,
+    discfactor=discfactor
 )
 
 print(f"forward={forward:.4f} discount={discfactor:.6f}")
@@ -95,46 +97,50 @@ slice=[2.2069 6.6271 4.9371]
 ```
 
 `delta_F` is the derivative of the discounted price with respect to the supplied forward. If the
-caller uses (F=S\exp((r-q)T)), the corresponding spot derivative is
+caller uses $F=S\exp((r-q)T)$, the corresponding spot derivative is
 `delta_F * exp((r - q) * ttm)`. `compute_bsm_vanilla_gamma` is an undiscounted forward gamma, so
 the second derivative of the discounted price is `discfactor * gamma_F`.
 
-The scalar BSM vega accepts `discfactor`; its default `1.0` is the undiscounted vega. BSM
+Both scalar vegas accept `discfactor`, with default `1.0`. Both scalar forward
+gammas are undiscounted. BSM
 `compute_bsm_slice_vegas` and `compute_bsm_vegas_ttms`, and normal
 `compute_normal_slice_vegas` and `compute_normal_vegas_ttms`, are undiscounted. Multiply their
 results by the applicable discount factor when the required derivative is of the discounted
-price. BSM theta is the sign-flipped maturity derivative (calendar decay) with spot held fixed;
-the example uses the consistent zero-dividend forward and supplies `rate` explicitly.
+price. For both models, theta is the negative maturity derivative at fixed spot.
+The example uses the consistent zero-dividend forward and supplies `rate` explicitly.
 
 ## Choose the execution shape
 
 | Shape | Functions | Input contract |
 |---|---|---|
-| Scalar | `compute_bsm_vanilla_price`, scalar BSM Greeks and digitals; `compute_normal_price`, `compute_normal_delta` | Scalar values; Numba-compiled. |
+| Scalar | `compute_bsm_vanilla_price`, scalar BSM Greeks and digitals; `compute_normal_price`, `compute_normal_delta`, `compute_normal_vega`, `compute_normal_gamma`, `compute_normal_theta` | Scalar values; Numba-compiled. |
 | Convenience vector | Five BSM `*_vector` names | `numpy.vectorize` wrappers around scalar functions. They are convenience dispatchers, not compiled array kernels or a performance guarantee. |
-| Expiry slice | BSM and normal `*_slice_*` names | One expiry and forward; aligned strike, volatility, and option-code arrays. Equal logical lengths are caller-owned. |
+| Expiry slice | BSM and normal `*_slice_*` names | One expiry and forward; aligned strike, volatility, and option-code arrays. Use arrays of equal length. |
 | Forward grid | `compute_bsm_forward_grid_prices`, `compute_bsm_vanilla_grid_deltas` | One strike/vol/type evaluated across a forward array. |
 | Expiry chain | BSM and normal `*_ttms` names | `ttms` and `forwards` aligned by expiry, with one `numba.typed.List` array per expiry. |
 
 Arbitrary broadcasting is not part of the package contract. Prefer the named scalar, aligned
 slice, grid, or chain helper that matches the data layout.
 
-## Failure behavior and independent checks
+<a id="failure-behavior-and-independent-checks"></a>
 
-- Unsupported option codes raise `NotImplementedError` in price/theta/digital functions; normal
-  delta returns `nan` for an unsupported code. Validate codes before a bulk call.
-- BSM price and Greeks switch to their intrinsic/zero-diffusion branches when `ttm <= 0`,
-  `vol <= 0`, or BSM `vol` is `nan`. The normal functions support non-positive forwards but
-  expect positive maturity and absolute volatility and do not provide the same intrinsic guard.
-- Slice and chain functions assume aligned inputs and do not perform a separate shape-validation
-  pass. A short input can truncate a `zip`; an incompatible dtype can fail during Numba typing.
-- The first call for a new Numba signature includes compilation time.
+## Failure behaviour and independent checks
 
-For the example above, the executed put-call-parity residual was exactly `0.0`. Central finite
-differences produced delta `0.43829106`, discounted gamma `0.02686534`, vega `27.96150047`, and
-theta `-7.20580075`; the analytic values were `0.43829531`, `0.02686519`, `27.96157666`, and
-`-7.20583331`. The small differences are consistent with finite-difference truncation and
-floating-point rounding, rather than evidence from successful execution alone.
+- The vanilla prices and deltas raise `NotImplementedError("optiontype")` for unknown
+  codes. At positive maturity and volatility, the BSM vanilla delta is zero for
+  `IC` and `IP`. At the intrinsic limit it follows the corresponding call or put.
+  Normal scalar and slice deltas return NaN for both inverse codes.
+- BSM prices use intrinsic value for `ttm <= 0`, `vol <= 0` or NaN volatility.
+  Bachelier prices return discounted intrinsic for non-positive maturity or
+  volatility. A missing normal volatility at positive maturity gives NaN.
+- The [aligned loops](array_shapes_and_numba.md#shape-contract) raise `ValueError`
+  for mismatched lengths. Prices, deltas and implied volatilities use `float64`
+  output arrays. Numba can reuse compiled signatures from disk.
+
+Check put-call parity with the forward and discount factor above. For a numerical
+theta check, vary maturity and recompute both the forward and discount factor
+at fixed spot. For a gamma check, perturb the forward at fixed maturity and
+compare the second difference with the discounted gamma.
 
 See the [complete API inventory](api.md),
 [BSM source](https://github.com/ArturSepp/VanillaOptionPricers/blob/main/src/vanilla_option_pricers/black_scholes.py),

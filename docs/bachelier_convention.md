@@ -57,26 +57,27 @@ ttm = 0.50
 discfactor = 0.98
 vol = 5.0
 
-call = compute_normal_price(forward, strike, ttm, vol, discfactor, "C")
-put = compute_normal_price(forward, strike, ttm, vol, discfactor, "P")
-delta = compute_normal_delta(ttm, forward, strike, vol, "C", discfactor)
+terms = dict(strike=strike, ttm=ttm, vol=vol, discfactor=discfactor)
+call = compute_normal_price(forward=forward, optiontype="C", **terms)
+put = compute_normal_price(forward=forward, optiontype="P", **terms)
+delta = compute_normal_delta(forward=forward, optiontype="C", **terms)
 
 h = 1e-4
-price_up = compute_normal_price(forward + h, strike, ttm, vol, discfactor, "C")
-price_down = compute_normal_price(forward - h, strike, ttm, vol, discfactor, "C")
+price_up = compute_normal_price(forward=forward + h, optiontype="C", **terms)
+price_down = compute_normal_price(forward=forward - h, optiontype="C", **terms)
 delta_fd = (price_up - price_down) / (2.0 * h)
 
 implied = infer_normal_implied_vol(
-    forward, ttm, strike, call, discfactor, "C"
+    forward=forward, ttm=ttm, strike=strike, given_price=call, discfactor=discfactor, optiontype="C"
 )
 
 print(f"absolute_normal_vol={vol:.4f}")
 print(
     f"call={call:.8f} put={put:.8f} "
-    f"parity_error={call - put - discfactor * (forward - strike):.3e}"
+    f"parity_ok={abs(call - put - discfactor * (forward - strike)) < 1e-12}"
 )
 print(f"delta={delta:.8f} finite_difference={delta_fd:.8f}")
-print(f"implied_absolute={implied:.10f} error={implied - vol:.3e}")
+print(f"implied_absolute={implied:.10f} iv_ok={abs(implied - vol) < 1e-8}")
 ```
 
 The independent checks are put-call parity, a central delta difference with absolute
@@ -86,8 +87,12 @@ when appropriate.
 
 ## Domain and failure boundaries
 
-- `ttm` and `vol` must be positive in documented use. The normal pricer has no separate
-  intrinsic branch; zero maturity or zero scale can divide by zero.
+- `compute_normal_price` returns discounted intrinsic value for `ttm <= 0` or
+  `vol <= 0`. At positive maturity a NaN volatility gives NaN.
+- `compute_normal_vega`, `compute_normal_gamma` and `compute_normal_theta` return
+  zero for non-positive maturity or volatility. Vega and theta accept a discount
+  factor. Forward gamma and slice vegas are undiscounted.
+- Use positive maturity and volatility for `compute_normal_delta`.
 - Zero and negative forwards are supported because the volatility scale does not depend
   on the forward.
 - Prices, strikes, forwards, and `vol` must share one price unit. Scaling only one of them

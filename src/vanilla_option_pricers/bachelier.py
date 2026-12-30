@@ -149,7 +149,7 @@ def compute_normal_delta_to_strike(ttm: float,
     invert a normal delta to the strike that produces it, at fixed vol.
 
     Using strike = forward - sdev * N^{-1}(delta) with sdev = vol*sqrt(ttm);
-    the put branch uses N^{-1}(1 + delta) = -N^{-1}(|delta|) by quantile symmetry.
+    the put branch uses N^{-1}(1 + delta) = -N^{-1}(abs(delta)) by quantile symmetry.
 
     Parameters
     ----------

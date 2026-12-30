@@ -66,9 +66,9 @@ are applied to the resulting volatility. The Black solver and tail-pricing chang
 | `is_bounds_to_nan` | `True` | `True` | Return `nan` for an unbracketed/non-positive target; when `False`, return the violated bracket bound. |
 
 In-the-money prices are transformed to their out-of-the-money counterparts using
-put-call parity. Both solvers then evaluate the OTM formula directly. `"IC"` and `"IP"` continue
-to share the respective call and put payoff branches; callers still own external inverse-quote
-normalisation. No solver can recover time value already lost when an ITM input price was rounded.
+put-call parity for all four codes. Both solvers then evaluate the OTM formula directly.
+Use [`infer_bsm_implied_vol_from_inverse_price`](inverse_options.md) when the premium
+is in units of the underlying coin. No solver can recover time value already lost when an ITM input price was rounded.
 
 <a id="scalar-slice-and-chain-example"></a>
 
@@ -93,10 +93,12 @@ vols = np.array([0.18, 0.20, 0.22])
 price_types = np.array(["P", "C", "C"])
 solve_types = List(["P", "C", "C"])
 prices = compute_bsm_vanilla_slice_prices(
-    ttm, forward, strikes, vols, price_types, discfactor
+    ttm=ttm, forward=forward, strikes=strikes, vols=vols, optiontypes=price_types,
+    discfactor=discfactor
 )
 slice_iv = infer_bsm_ivols_from_slice_prices(
-    ttm, forward, discfactor, strikes, solve_types, prices
+    ttm=ttm, forward=forward, discfactor=discfactor, strikes=strikes,
+    optiontypes=solve_types, model_prices=prices
 )
 
 ttms = np.array([0.25, 0.75])
@@ -115,16 +117,13 @@ for T, F, D, K, sigma, optiontype in zip(
     strikes_ttms.append(K)
     optiontypes_ttms.append(List(optiontype.tolist()))
     prices_ttms.append(
-        compute_bsm_vanilla_slice_prices(T, F, K, sigma, optiontype, D)
+        compute_bsm_vanilla_slice_prices(ttm=T, forward=F, strikes=K, vols=sigma,
+                                         optiontypes=optiontype, discfactor=D)
     )
 
 chain_iv = infer_bsm_ivols_from_model_chain_prices(
-    ttms,
-    forwards,
-    discfactors,
-    strikes_ttms,
-    optiontypes_ttms,
-    prices_ttms,
+    ttms=ttms, forwards=forwards, discfactors=discfactors,
+    strikes_ttms=strikes_ttms, optiontypes_ttms=optiontypes_ttms, model_prices_ttms=prices_ttms,
 )
 
 print("slice_iv=" + np.array2string(slice_iv, precision=8))
@@ -144,7 +143,7 @@ Low-vega options are more sensitive to rounding in the input prices.
 
 ## Choose the inversion workflow
 
-| Workflow | BSM | Bachelier | Container/default behavior |
+| Workflow | BSM | Bachelier | Container/default behaviour |
 |---|---|---|---|
 | Scalar | `infer_bsm_implied_vol` | `infer_normal_implied_vol` | Exposes tolerance, bracket, iteration limit, and bound-to-`nan` policy. |
 | Slice, configurable | `infer_bsm_ivols_from_model_slice_prices` | `infer_normal_ivols_from_model_slice_prices` | Aligned one-expiry inputs. BSM exposes bracket/iteration/bound controls; normal uses scalar defaults. |
@@ -152,14 +151,15 @@ Low-vega options are more sensitive to rounding in the input prices.
 | Chain | `infer_bsm_ivols_from_model_chain_prices` | `infer_normal_ivols_from_chain_prices` | One forward/discount factor per expiry and one typed container per expiry; uses scalar defaults. |
 
 `ttms`, `forwards`, and `discfactors` must have matching expiry order. Each per-expiry strike,
-option-code, and price container must be aligned. The helpers allocate one output array per expiry
-and do not perform a separate schema-validation pass.
+option-code, and price container must be aligned. Both chain solvers return a typed list of
+`float64` arrays. Unequal expiry counts or unequal lengths within an expiry raise
+`ValueError`. The outer strike, code and price lists can also be Python lists of arrays.
 
-## Failure behavior and conditioning
+## Failure behaviour and conditioning
 
 - A `nan`, non-positive, or unbracketed scalar target returns `nan` when
   `is_bounds_to_nan=True`. With it disabled, the scalar solver returns `vol_lower` or `vol_upper`.
-  An executed BSM target price of `1e6` returned `nan`; with bounds enabled it returned the upper
+  An executed BSM target price of `1e6` returned `nan` by default. With `is_bounds_to_nan=False` it returned the upper
   bound `5.0`.
 - `infer_bsm_ivols_from_model_slice_prices` maps `nan` and near-zero prices to `nan` (or the lower
   bound). The normal slice helpers delegate each element to the scalar normal solver.

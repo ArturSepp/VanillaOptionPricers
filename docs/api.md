@@ -28,16 +28,31 @@ price = compute_normal_price(
 print(f"{price:.6f}")
 ```
 
-The call price is **1.382264** in the same units as the forward. Jump to
-[BSM prices and Greeks](#bsm-scalar-pricing-greeks-and-digitals),
-[Bachelier prices and Greeks](#bachelier-pricing-and-greeks),
-[BSM implied volatility](#bsm-implied-volatility), or
-[Bachelier implied volatility](#bachelier-implied-volatility) for the signatures.
+The call costs **1.382264** in forward price units.
 
-The public import surface in `src/vanilla_option_pricers/__init__.py` contains 39 callable names.
-The signatures below preserve the current source argument order, annotations, and defaults.
-`List` means `numba.typed.List`; `np.ndarray` means a NumPy array. The five `*_vector` objects are
-`numpy.vectorize` wrappers, whose runtime signature is `(*args, **kwargs)`.
+## Function map
+
+Choose a model and an input shape. The package exports 45 callable names. The
+coin quotes and scalar Bachelier vega, gamma and theta require version 2.4.0
+or its development source.
+
+| Task | BSM, one option | BSM, strikes at one expiry | BSM, list of expiries | Bachelier, one option | Bachelier, strikes at one expiry | Bachelier, list of expiries |
+|---|---|---|---|---|---|---|
+| Price | `compute_bsm_vanilla_price` | `compute_bsm_vanilla_slice_prices` | none | `compute_normal_price` | `compute_normal_slice_prices` | none |
+| Delta | `compute_bsm_vanilla_delta` | `compute_bsm_vanilla_slice_deltas` | `compute_bsm_vanilla_deltas_ttms` | `compute_normal_delta` | `compute_normal_slice_deltas` | `compute_normal_deltas_ttms` |
+| Vega | `compute_bsm_vanilla_vega` | `compute_bsm_slice_vegas` | `compute_bsm_vegas_ttms` | `compute_normal_vega` | `compute_normal_slice_vegas` | `compute_normal_vegas_ttms` |
+| Gamma | `compute_bsm_vanilla_gamma` | none | none | `compute_normal_gamma` | none | none |
+| Theta | `compute_bsm_vanilla_theta` | none | none | `compute_normal_theta` | none | none |
+| Implied volatility | `infer_bsm_implied_vol` | `infer_bsm_ivols_from_slice_prices`, `infer_bsm_ivols_from_model_slice_prices` | `infer_bsm_ivols_from_model_chain_prices` | `infer_normal_implied_vol` | `infer_normal_ivols_from_slice_prices`, `infer_normal_ivols_from_model_slice_prices` | `infer_normal_ivols_from_chain_prices` |
+| Strike from delta | `compute_bsm_strike_from_delta` | none | none | `compute_normal_delta_to_strike` | none | none |
+| Coin price | `compute_bsm_inverse_price` | none | none | none | none | none |
+| IV from a coin price | `infer_bsm_implied_vol_from_inverse_price` | none | none | none | none | none |
+| Premium-adjusted delta | `compute_bsm_premium_adjusted_delta` | none | none | none | none | none |
+
+For one contract across forwards use the [BSM grid helpers](#bsm-array-and-chain-helpers).
+Both models take time in years. BSM uses annualised lognormal volatility and
+Bachelier uses annualised absolute volatility. See [pricing and Greeks](pricing_and_greeks.md)
+for discounting and [array shapes](array_shapes_and_numba.md) for the container types.
 
 ## Look up a signature
 
@@ -49,71 +64,144 @@ from vanilla_option_pricers import compute_bsm_vanilla_price
 print(inspect.signature(compute_bsm_vanilla_price))
 ```
 
-Expected output on the supported Python 3.10-3.12 runtime:
+The package supports Python 3.10 to 3.14. The signature is
 
 ```text
 (forward: float, strike: float, ttm: float, vol: float, optiontype: str = 'C', discfactor: float = 1.0) -> float
 ```
 
-For units, shapes, interpretation, and failure behavior, start with
+For units, shapes, interpretation, and failure behaviour, start with
 [pricing and Greeks](pricing_and_greeks.md) or [implied volatility](implied_volatility.md).
 
 ## BSM scalar pricing, Greeks, and digitals
 
-- `compute_bsm_vanilla_price(forward: float, strike: float, ttm: float, vol: float, optiontype: str = 'C', discfactor: float = 1.0) -> float` — vanilla price.
-- `compute_bsm_vanilla_delta(ttm: float, forward: float, strike: float, vol: float, optiontype: str, discfactor: float = 1.0) -> float` — discounted forward delta.
-- `compute_bsm_vanilla_vega(ttm: float, forward: float, strike: float, vol: float, discfactor: float = 1.0) -> float` — vega; default is undiscounted.
-- `compute_bsm_vanilla_gamma(ttm: float, forward: float, strike: float, vol: float) -> float` — undiscounted forward gamma.
-- `compute_bsm_vanilla_theta(ttm: float, forward: float, strike: float, vol: float, optiontype: str, discfactor: float = 1.0, discount_rate: float = 0.0) -> float` — calendar-decay theta with spot held fixed.
-- `compute_bsm_digital_price(forward: float, strike: float, ttm: float, vol: float, optiontype: str = 'C', discfactor: float = 1.0) -> float` — unit cash-or-nothing price.
-- `compute_bsm_digital_delta(forward: float, strike: float, ttm: float, vol: float, optiontype: str = 'C', discfactor: float = 1.0) -> float` — digital forward delta.
-- `compute_bsm_strike_from_delta(ttm: float, forward: float, delta: float, vol: float) -> float | np.ndarray` — strike from target forward delta; accuracy is limited by the internal inverse-CDF approximation.
+```{eval-rst}
+.. autofunction:: vanilla_option_pricers.compute_bsm_vanilla_price
+
+.. autofunction:: vanilla_option_pricers.compute_bsm_vanilla_delta
+
+.. autofunction:: vanilla_option_pricers.compute_bsm_vanilla_vega
+
+.. autofunction:: vanilla_option_pricers.compute_bsm_vanilla_gamma
+
+.. autofunction:: vanilla_option_pricers.compute_bsm_vanilla_theta
+
+.. autofunction:: vanilla_option_pricers.compute_bsm_digital_price
+
+.. autofunction:: vanilla_option_pricers.compute_bsm_digital_delta
+
+.. autofunction:: vanilla_option_pricers.compute_bsm_strike_from_delta
+
+```
+
+## Inverse and premium-adjusted quotes
+
+See the [coin quote and hedge example](inverse_options.md).
+
+```{eval-rst}
+.. autofunction:: vanilla_option_pricers.compute_bsm_inverse_price
+
+.. autofunction:: vanilla_option_pricers.infer_bsm_implied_vol_from_inverse_price
+
+.. autofunction:: vanilla_option_pricers.compute_bsm_premium_adjusted_delta
+
+```
 
 ## BSM array and chain helpers
+
+The five `numpy.vectorize` wrappers accept the corresponding scalar arguments.
 
 - `compute_bsm_vanilla_price_vector(*args, **kwargs)` — `numpy.vectorize` price convenience.
 - `compute_bsm_vanilla_delta_vector(*args, **kwargs)` — `numpy.vectorize` delta convenience.
 - `compute_bsm_vanilla_vega_vector(*args, **kwargs)` — `numpy.vectorize` vega convenience.
 - `compute_bsm_vanilla_gamma_vector(*args, **kwargs)` — `numpy.vectorize` gamma convenience.
 - `compute_bsm_vanilla_theta_vector(*args, **kwargs)` — `numpy.vectorize` theta convenience.
-- `compute_bsm_vanilla_slice_prices(ttm: float, forward: float, strikes: np.ndarray, vols: np.ndarray, optiontypes: np.ndarray, discfactor: float = 1.0) -> np.ndarray` — aligned one-expiry prices.
-- `compute_bsm_vanilla_slice_deltas(ttm: float, forward: float, strikes: np.ndarray, vols: np.ndarray, optiontypes: np.ndarray) -> float | np.ndarray` — aligned one-expiry forward deltas.
-- `compute_bsm_slice_vegas(ttm: float, forward: float, strikes: np.ndarray, vols: np.ndarray, optiontypes: np.ndarray = None) -> np.ndarray` — aligned undiscounted vegas; option types are unused.
-- `compute_bsm_forward_grid_prices(ttm: float, forwards: np.ndarray, strike: float, vol: float, optiontype: str, discfactor: float = 1.0) -> np.ndarray` — one option across a forward grid.
-- `compute_bsm_vanilla_grid_deltas(ttm: float, forwards: np.ndarray, strike: float, vol: float, optiontype: str, discfactor: float = 1.0) -> np.ndarray` — its forward deltas.
-- `compute_bsm_vanilla_deltas_ttms(ttms: np.ndarray, forwards: np.ndarray, strikes_ttms: List[np.ndarray], vols_ttms: List[np.ndarray], optiontypes_ttms: List[np.ndarray]) -> List[np.ndarray]` — per-expiry delta slices.
-- `compute_bsm_vegas_ttms(ttms: np.ndarray, forwards: np.ndarray, strikes_ttms: List[np.ndarray], vols_ttms: List[np.ndarray], optiontypes_ttms: List[np.ndarray]) -> List[np.ndarray]` — per-expiry undiscounted vega slices.
+
+```{eval-rst}
+.. autofunction:: vanilla_option_pricers.compute_bsm_vanilla_slice_prices
+
+.. autofunction:: vanilla_option_pricers.compute_bsm_vanilla_slice_deltas
+
+.. autofunction:: vanilla_option_pricers.compute_bsm_slice_vegas
+
+.. autofunction:: vanilla_option_pricers.compute_bsm_forward_grid_prices
+
+.. autofunction:: vanilla_option_pricers.compute_bsm_vanilla_grid_deltas
+
+.. autofunction:: vanilla_option_pricers.compute_bsm_vanilla_deltas_ttms
+
+.. autofunction:: vanilla_option_pricers.compute_bsm_vegas_ttms
+
+```
 
 ## BSM implied volatility
 
-- `infer_bsm_implied_vol(forward: float, ttm: float, strike: float, given_price: float, discfactor: float = 1.0, optiontype: str = 'C', tol: float = 1e-8, vol_lower: float = 0.01, vol_upper: float = 5.0, max_iters: int = 100, is_bounds_to_nan: bool = True) -> float` — transformed-rational scalar inversion with the caller's volatility bounds.
-- `infer_bsm_ivols_from_model_slice_prices(ttm: float, forward: float, strikes: np.ndarray, optiontypes: np.ndarray, model_prices: np.ndarray, discfactor: float, vol_lower: float = 0.01, vol_upper: float = 5.0, max_iters: int = 100, is_bounds_to_nan: bool = True) -> np.ndarray` — configurable one-expiry inversion.
-- `infer_bsm_ivols_from_slice_prices(ttm: float, forward: float, discfactor: float, strikes: np.ndarray, optiontypes: np.ndarray, model_prices: np.ndarray) -> np.ndarray` — discfactor-first slice convenience.
-- `infer_bsm_ivols_from_model_chain_prices(ttms: np.ndarray, forwards: np.ndarray, discfactors: np.ndarray, strikes_ttms: List[np.ndarray], optiontypes_ttms: List[np.ndarray], model_prices_ttms: List[np.ndarray]) -> List[np.ndarray]` — per-expiry chain inversion.
+```{eval-rst}
+.. autofunction:: vanilla_option_pricers.infer_bsm_implied_vol
+
+.. autofunction:: vanilla_option_pricers.infer_bsm_ivols_from_model_slice_prices
+
+.. autofunction:: vanilla_option_pricers.infer_bsm_ivols_from_slice_prices
+
+.. autofunction:: vanilla_option_pricers.infer_bsm_ivols_from_model_chain_prices
+
+```
 
 ## Bachelier pricing and Greeks
 
-- `compute_normal_price(forward: float, strike: float, ttm: float, vol: float, discfactor: float = 1.0, optiontype: str = 'C') -> float` — absolute-normal vanilla price.
-- `compute_normal_delta(ttm: float, forward: float, strike: float, vol: float, optiontype: str, discfactor: float = 1.0) -> float` — discounted forward delta.
-- `compute_normal_delta_from_lognormal_vol(ttm: float, forward: float, strike: float, given_price: float, optiontype: str, discfactor: float = 1.0) -> float` — normal delta after inverting the supplied price to absolute normal vol; despite the historical name, `given_price` is the input.
-- `compute_normal_delta_to_strike(ttm: float, forward: float, delta: float, vol: float) -> float | np.ndarray` — strike from target normal delta.
-- `compute_normal_slice_prices(ttm: float, forward: float, strikes: np.ndarray, vols: np.ndarray, optiontypes: np.ndarray, discfactor: float = 1.0) -> np.ndarray` — aligned one-expiry prices.
-- `compute_normal_slice_deltas(ttm: float | np.ndarray, forward: float | np.ndarray, strikes: float | np.ndarray, vols: float | np.ndarray, optiontypes: np.ndarray, discfactor: float = 1.0) -> float | np.ndarray` — aligned normal deltas.
-- `compute_normal_slice_vegas(ttm: float, forward: float, strikes: np.ndarray, vols: np.ndarray, optiontypes: np.ndarray = None) -> np.ndarray` — aligned undiscounted vegas.
-- `compute_normal_deltas_ttms(ttms: np.ndarray, forwards: np.ndarray, strikes_ttms: List[np.ndarray], vols_ttms: List[np.ndarray], optiontypes_ttms: List[np.ndarray]) -> List[np.ndarray]` — per-expiry delta slices.
-- `compute_normal_vegas_ttms(ttms: np.ndarray, forwards: np.ndarray, strikes_ttms: List[np.ndarray], vols_ttms: List[np.ndarray], optiontypes_ttms: List[np.ndarray]) -> List[np.ndarray]` — per-expiry undiscounted vega slices.
+```{eval-rst}
+.. autofunction:: vanilla_option_pricers.compute_normal_price
+
+.. autofunction:: vanilla_option_pricers.compute_normal_delta
+
+.. autofunction:: vanilla_option_pricers.compute_normal_delta_from_lognormal_vol
+
+.. autofunction:: vanilla_option_pricers.compute_normal_delta_to_strike
+
+.. autofunction:: vanilla_option_pricers.compute_normal_slice_prices
+
+.. autofunction:: vanilla_option_pricers.compute_normal_slice_deltas
+
+.. autofunction:: vanilla_option_pricers.compute_normal_slice_vegas
+
+.. autofunction:: vanilla_option_pricers.compute_normal_deltas_ttms
+
+.. autofunction:: vanilla_option_pricers.compute_normal_vegas_ttms
+
+```
+
+## One-option Bachelier vega, gamma and theta
+
+```{eval-rst}
+.. autofunction:: vanilla_option_pricers.compute_normal_vega
+
+.. autofunction:: vanilla_option_pricers.compute_normal_gamma
+
+.. autofunction:: vanilla_option_pricers.compute_normal_theta
+
+```
 
 ## Bachelier implied volatility
 
-- `infer_normal_implied_vol(forward: float, ttm: float, strike: float, given_price: float, discfactor: float = 1.0, optiontype: str = 'C', tol: float = 1e-8, vol_lower: float = 1e-8, vol_upper: float = 1e4, max_iters: int = 100, is_bounds_to_nan: bool = True) -> float` — safeguarded scalar absolute-normal inversion.
-- `infer_normal_ivols_from_model_slice_prices(ttm: float, forward: float, strikes: np.ndarray, optiontypes: np.ndarray, model_prices: np.ndarray, discfactor: float) -> np.ndarray` — one-expiry inversion using scalar defaults.
-- `infer_normal_ivols_from_slice_prices(ttm: float, forward: float, discfactor: float, strikes: np.ndarray, optiontypes: np.ndarray, model_prices: np.ndarray) -> np.ndarray` — discfactor-first slice alias.
-- `infer_normal_ivols_from_chain_prices(ttms: np.ndarray, forwards: np.ndarray, discfactors: np.ndarray, strikes_ttms: List[np.ndarray], optiontypes_ttms: List[np.ndarray], model_prices_ttms: List[np.ndarray]) -> List[np.ndarray]` — per-expiry chain inversion.
+```{eval-rst}
+.. autofunction:: vanilla_option_pricers.infer_normal_implied_vol
+
+.. autofunction:: vanilla_option_pricers.infer_normal_ivols_from_model_slice_prices
+
+.. autofunction:: vanilla_option_pricers.infer_normal_ivols_from_slice_prices
+
+.. autofunction:: vanilla_option_pricers.infer_normal_ivols_from_chain_prices
+
+```
 
 ## Distribution helpers
 
-- `ncdf(x: float | np.ndarray) -> float | np.ndarray` — standard-normal cumulative distribution approximation.
-- `npdf(x: float | np.ndarray) -> float | np.ndarray` — standard-normal density.
+```{eval-rst}
+.. autofunction:: vanilla_option_pricers.ncdf
+
+.. autofunction:: vanilla_option_pricers.npdf
+
+```
 
 The callable list is defined by the
 [package root](https://github.com/ArturSepp/VanillaOptionPricers/blob/main/src/vanilla_option_pricers/__init__.py).

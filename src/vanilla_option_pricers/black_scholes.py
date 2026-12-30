@@ -81,9 +81,11 @@ def compute_bsm_vanilla_price(forward: float,
     """
     Black-Scholes-Merton forward price of a vanilla option.
 
-    With s_ttm = vol*sqrt(ttm), d1 = (log(F/K) + 0.5*s_ttm^2)/s_ttm, d2 = d1 - s_ttm:
+    With s_ttm = vol*sqrt(ttm), d1 = (log(F/K) + 0.5*s_ttm^2)/s_ttm, d2 = d1 - s_ttm::
+
         call: discfactor * (F * N(d1) - K * N(d2))
         put:  discfactor * (K * N(-d2) - F * N(-d1))
+
     Below the diffusion floor (`is_intrinsic`) the intrinsic payoff is returned.
 
     Parameters

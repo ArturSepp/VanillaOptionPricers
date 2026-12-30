@@ -15,6 +15,9 @@ Entries start at 1.2.4. For earlier releases see the git log.
 
 ### Changed
 
+- The API reference renders the exported functions' docstrings, including
+  `compute_bsm_inverse_price` and `compute_normal_vega`. Tests run the examples in the
+  guides and check their printed results.
 - All Numba-compiled functions, including `compute_bsm_vanilla_price` and
   `compute_normal_price`, cache compiled signatures on disk for reuse across processes.
 - Require Docutils 0.23.1 or later to address CVE-2026-144963 and CVE-2026-144966.
