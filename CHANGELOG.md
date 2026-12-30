@@ -2,7 +2,15 @@
 
 Entries start at 1.2.4. For earlier releases see the git log.
 
-## [Unreleased]
+## [2.4.0] - 2026-12-30
+
+Slice, grid and chain helpers now return `float64` arrays for integer and `float32` inputs.
+Helpers raise `ValueError` when input lengths differ. Delta functions raise
+`NotImplementedError("optiontype")` for unknown codes, and `compute_normal_slice_deltas`
+returns NaN for `IC` and `IP`. No function is compiled with `fastmath`. Bachelier slice and
+chain results can therefore differ in the last digits. At positive maturity, a NaN
+volatility gives a NaN Bachelier price regardless of which function ran first.
+Numba caches compiled functions on disk.
 
 ### Added
 

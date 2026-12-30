@@ -1418,7 +1418,7 @@ wheels = [
 
 [[package]]
 name = "vanilla-option-pricers"
-version = "2.3.0.post1"
+version = "2.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "numba" },
