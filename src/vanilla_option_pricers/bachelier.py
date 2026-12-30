@@ -32,7 +32,7 @@ from vanilla_option_pricers.utils import ncdf, npdf, ncdf_inv
 from vanilla_option_pricers._black_special import _yprime
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _normal_otm_price(distance: float, sdev: float) -> float:
     """Normal time value with no CDF subtraction, using Jaeckel's stable Yprime."""
     if sdev <= 0.0:
@@ -42,7 +42,7 @@ def _normal_otm_price(distance: float, sdev: float) -> float:
 
 
 
-@njit(cache=False)
+@njit(cache=True)
 def compute_normal_price(forward: float,
                          strike: float,
                          ttm: float,
@@ -94,7 +94,7 @@ def compute_normal_price(forward: float,
     return discfactor * (intrinsic + time_value)
 
 
-@njit(cache=False)
+@njit(cache=True)
 def compute_normal_slice_prices(ttm: float,
                                 forward: float,
                                 strikes: np.ndarray,
@@ -173,7 +173,7 @@ def compute_normal_delta_to_strike(ttm: float,
     return strike
 
 
-@njit(cache=False)
+@njit(cache=True)
 def compute_normal_delta_from_lognormal_vol(ttm: float,
                                             forward: float,
                                             strike: float,
@@ -222,7 +222,7 @@ def compute_normal_delta_from_lognormal_vol(ttm: float,
     return delta
 
 
-@njit(cache=False)
+@njit(cache=True)
 def compute_normal_delta(ttm: float,
                          forward: float,
                          strike: float,
@@ -274,7 +274,7 @@ def compute_normal_delta(ttm: float,
     return normal_delta
 
 
-@njit(cache=False)
+@njit(cache=True)
 def compute_normal_slice_deltas(ttm: Union[float, np.ndarray],
                                 forward: Union[float, np.ndarray],
                                 strikes: Union[float, np.ndarray],
@@ -329,7 +329,7 @@ def compute_normal_slice_deltas(ttm: Union[float, np.ndarray],
     return normal_deltas
 
 
-@njit(cache=False)
+@njit(cache=True)
 def compute_normal_deltas_ttms(ttms: np.ndarray,
                                forwards: np.ndarray,
                                strikes_ttms: List[np.ndarray],
@@ -371,7 +371,7 @@ def compute_normal_deltas_ttms(ttms: np.ndarray,
     return deltas_ttms
 
 
-@njit
+@njit(cache=True)
 def compute_normal_vega(ttm: float,
                         forward: float,
                         strike: float,
@@ -408,7 +408,7 @@ def compute_normal_vega(ttm: float,
     return discfactor * npdf(d) * sqrt_t
 
 
-@njit
+@njit(cache=True)
 def compute_normal_gamma(ttm: float,
                          forward: float,
                          strike: float,
@@ -441,7 +441,7 @@ def compute_normal_gamma(ttm: float,
     return npdf((forward - strike) / sdev) / sdev
 
 
-@njit
+@njit(cache=True)
 def compute_normal_theta(ttm: float,
                          forward: float,
                          strike: float,
@@ -503,7 +503,7 @@ def compute_normal_theta(ttm: float,
     return decay + discount_rate * discfactor * (sdev * density - phi * strike * ncdf(phi * d))
 
 
-@njit(cache=False)
+@njit(cache=True)
 def compute_normal_slice_vegas(ttm: float,
                                forward: float,
                                strikes: np.ndarray,
@@ -541,7 +541,7 @@ def compute_normal_slice_vegas(ttm: float,
     return vegas
 
 
-@njit(cache=False)
+@njit(cache=True)
 def compute_normal_vegas_ttms(ttms: np.ndarray,
                               forwards: np.ndarray,
                               strikes_ttms: List[np.ndarray],
@@ -583,7 +583,7 @@ def compute_normal_vegas_ttms(ttms: np.ndarray,
     return vegas_ttms
 
 
-@njit(cache=False)
+@njit(cache=True)
 def infer_normal_implied_vol(forward: float,
                              ttm: float,
                              strike: float,
@@ -705,7 +705,7 @@ def infer_normal_implied_vol(forward: float,
     return rts
 
 
-@njit(cache=False)
+@njit(cache=True)
 def infer_normal_ivols_from_model_slice_prices(ttm: float,
                                                forward: float,
                                                strikes: np.ndarray,
@@ -747,7 +747,7 @@ def infer_normal_ivols_from_model_slice_prices(ttm: float,
     return model_vol_ttm
 
 
-@njit(cache=False)
+@njit(cache=True)
 def infer_normal_ivols_from_slice_prices(ttm: float,
                                          forward: float,
                                          discfactor: float,
@@ -793,7 +793,7 @@ def infer_normal_ivols_from_slice_prices(ttm: float,
 
 
 @_chain_iv_inputs
-@njit(cache=False)
+@njit(cache=True)
 def infer_normal_ivols_from_chain_prices(ttms: np.ndarray,
                                          forwards: np.ndarray,
                                          discfactors: np.ndarray,

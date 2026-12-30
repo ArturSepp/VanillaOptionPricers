@@ -56,7 +56,7 @@ _Q = (
 )
 
 
-@njit
+@njit(cache=True)
 def _erfcx(x: float) -> float:
     """Scaled complementary error function for nonnegative arguments (Cody 1969)."""
     if x < 0.46875:
@@ -77,7 +77,7 @@ def _erfcx(x: float) -> float:
     return (0.56418958354775628695 - w * (numerator + _P[4]) / (denominator + _Q[4])) / x
 
 
-@njit
+@njit(cache=True)
 def _yprime_tail(w: float) -> float:
     """Rational correction to Y'(h) in the far left Gaussian tail."""
     return (
@@ -89,7 +89,7 @@ def _yprime_tail(w: float) -> float:
     )
 
 
-@njit
+@njit(cache=True)
 def _yprime(h: float) -> float:
     """Evaluate 1 + h * Phi(h) / phi(h) for nonpositive h without tail cancellation."""
     if h < -4:
@@ -108,7 +108,7 @@ def _yprime(h: float) -> float:
     return 1 + h * SQRT_PI_OVER_TWO * _erfcx(-(1 / SQRT_TWO) * h)
 
 
-@njit
+@njit(cache=True)
 def _one_minus_erfcx(x: float) -> float:
     """Evaluate 1 - erfcx(x), using a rational approximation near zero."""
     if x < -1.0 / 5.0 or x > 1.0 / 3.0:
@@ -121,7 +121,7 @@ def _one_minus_erfcx(x: float) -> float:
     )
 
 
-@njit
+@njit(cache=True)
 def _lower_price_ratio(s_c: float) -> float:
     """Lower interpolation price relative to its maximum; s_c = sqrt(2 * abs(x))."""
     if s_c < 2.6267851073127395:
@@ -163,7 +163,7 @@ def _lower_price_ratio(s_c: float) -> float:
     )
 
 
-@njit
+@njit(cache=True)
 def _upper_price_ratio(s_c: float) -> float:
     """Upper interpolation price relative to its maximum; s_c = sqrt(2 * abs(x))."""
     if s_c < 1.7888543819998317:
@@ -201,7 +201,7 @@ def _upper_price_ratio(s_c: float) -> float:
     )
 
 
-@njit
+@njit(cache=True)
 def _small_t(h: float, t: float) -> float:
     """Scaled Black price b/b' using a small-total-volatility expansion."""
     a, h2, t2 = _yprime(h), h * h, t * t
@@ -233,7 +233,7 @@ def _small_t(h: float, t: float) -> float:
     return t * (b0 + t2 * (b1 + t2 * (b2 + t2 * (b3 + t2 * (b4 + t2 * (b5 + b6 * t2))))))
 
 
-@njit
+@njit(cache=True)
 def _asymptotic(h: float, t: float) -> float:
     """Scaled Black price b/b' using an adaptive Gaussian-tail expansion."""
     e = (t / h) * (t / h)

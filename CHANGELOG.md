@@ -15,6 +15,8 @@ Entries start at 1.2.4. For earlier releases see the git log.
 
 ### Changed
 
+- All Numba-compiled functions, including `compute_bsm_vanilla_price` and
+  `compute_normal_price`, cache compiled signatures on disk for reuse across processes.
 - Require Docutils 0.23.1 or later to address CVE-2026-144963 and CVE-2026-144966.
   Documentation builds use Python 3.13. Runtime Python support is unchanged.
 - `compute_bsm_vanilla_delta`, `compute_normal_delta` and `compute_normal_slice_deltas`

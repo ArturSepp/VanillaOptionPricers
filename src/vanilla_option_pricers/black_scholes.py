@@ -38,7 +38,7 @@ from vanilla_option_pricers._black import (
 )
 
 
-@njit
+@njit(cache=True)
 def is_intrinsic(ttm: float, vol: float) -> bool:
     """
     test whether an option has degenerated to its intrinsic value.
@@ -70,7 +70,7 @@ prices
 """
 
 
-@njit
+@njit(cache=True)
 def compute_bsm_vanilla_price(forward: float,
                               strike: float,
                               ttm: float,
@@ -130,7 +130,7 @@ def compute_bsm_vanilla_price(forward: float,
 compute_bsm_vanilla_price_vector = np.vectorize(compute_bsm_vanilla_price, doc='Vectorized `compute_bsm_vanilla_price`')
 
 
-@njit
+@njit(cache=True)
 def compute_bsm_vanilla_slice_prices(ttm: float,
                                      forward: float,
                                      strikes: np.ndarray,
@@ -177,7 +177,7 @@ def compute_bsm_vanilla_slice_prices(ttm: float,
     return bsm_prices
 
 
-@njit
+@njit(cache=True)
 def compute_bsm_forward_grid_prices(ttm: float,
                                     forwards: np.ndarray,
                                     strike: float,
@@ -229,7 +229,7 @@ deltas
 """
 
 
-@njit
+@njit(cache=True)
 def compute_bsm_vanilla_delta(ttm: float,
                               forward: float,
                               strike: float,
@@ -294,7 +294,7 @@ def compute_bsm_vanilla_delta(ttm: float,
 compute_bsm_vanilla_delta_vector = np.vectorize(compute_bsm_vanilla_delta, doc='Vectorized `compute_bsm_vanilla_delta`')
 
 
-@njit
+@njit(cache=True)
 def compute_bsm_vanilla_slice_deltas(ttm: float,
                                      forward: float,
                                      strikes: np.ndarray,
@@ -337,7 +337,7 @@ def compute_bsm_vanilla_slice_deltas(ttm: float,
     return bsm_deltas
 
 
-@njit
+@njit(cache=True)
 def compute_bsm_vanilla_deltas_ttms(ttms: np.ndarray,
                                     forwards: np.ndarray,
                                     strikes_ttms: List[np.ndarray],
@@ -379,7 +379,7 @@ def compute_bsm_vanilla_deltas_ttms(ttms: np.ndarray,
     return deltas_ttms
 
 
-@njit
+@njit(cache=True)
 def compute_bsm_vanilla_grid_deltas(ttm: float,
                                     forwards: np.ndarray,
                                     strike: float,
@@ -463,7 +463,7 @@ def compute_bsm_strike_from_delta(ttm: float,
 Vega
 ****************************
 """
-@njit
+@njit(cache=True)
 def compute_bsm_vanilla_vega(ttm: float,
                              forward: float,
                              strike: float,
@@ -507,7 +507,7 @@ def compute_bsm_vanilla_vega(ttm: float,
 compute_bsm_vanilla_vega_vector = np.vectorize(compute_bsm_vanilla_vega, doc='Vectorized `compute_bsm_vanilla_vega`')
 
 
-@njit
+@njit(cache=True)
 def compute_bsm_slice_vegas(ttm: float,
                             forward: float,
                             strikes: np.ndarray,
@@ -543,7 +543,7 @@ def compute_bsm_slice_vegas(ttm: float,
     return vegas
 
 
-@njit
+@njit(cache=True)
 def compute_bsm_vegas_ttms(ttms: np.ndarray,
                            forwards: np.ndarray,
                            strikes_ttms: List[np.ndarray],
@@ -591,7 +591,7 @@ Gamma
 ****************************
 """
 
-@njit
+@njit(cache=True)
 def compute_bsm_vanilla_gamma(ttm: float,
                               forward: float,
                               strike: float,
@@ -638,7 +638,7 @@ Theta
 """
 
 
-@njit
+@njit(cache=True)
 def compute_bsm_vanilla_theta(ttm: float,
                               forward: float,
                               strike: float,
@@ -706,7 +706,7 @@ implied vols
 """
 
 
-@njit
+@njit(cache=True)
 def infer_bsm_ivols_from_model_slice_prices(ttm: float,
                                             forward: float,
                                             strikes: np.ndarray,
@@ -769,7 +769,7 @@ def infer_bsm_ivols_from_model_slice_prices(ttm: float,
     return model_vol_ttm
 
 
-@njit
+@njit(cache=True)
 def infer_bsm_implied_vol(forward: float,
                           ttm: float,
                           strike: float,
@@ -870,7 +870,7 @@ def infer_bsm_implied_vol(forward: float,
     return min(max(vol, vol_lower), vol_upper)
 
 
-@njit
+@njit(cache=True)
 def infer_bsm_ivols_from_slice_prices(ttm: float,
                                       forward: float,
                                       discfactor: float,
@@ -913,7 +913,7 @@ def infer_bsm_ivols_from_slice_prices(ttm: float,
 
 
 @_chain_iv_inputs
-@njit
+@njit(cache=True)
 def infer_bsm_ivols_from_model_chain_prices(ttms: np.ndarray,
                                             forwards: np.ndarray,
                                             discfactors: np.ndarray,
@@ -966,7 +966,7 @@ def infer_bsm_ivols_from_model_chain_prices(ttms: np.ndarray,
     return model_vol_ttms
 
 
-@njit
+@njit(cache=True)
 def compute_bsm_inverse_price(forward: float,
                               strike: float,
                               ttm: float,
@@ -1013,7 +1013,7 @@ def compute_bsm_inverse_price(forward: float,
                                      discfactor=1.0) / forward
 
 
-@njit
+@njit(cache=True)
 def infer_bsm_implied_vol_from_inverse_price(forward: float,
                                              ttm: float,
                                              strike: float,
@@ -1080,7 +1080,7 @@ def infer_bsm_implied_vol_from_inverse_price(forward: float,
                                  is_bounds_to_nan=is_bounds_to_nan)
 
 
-@njit
+@njit(cache=True)
 def compute_bsm_premium_adjusted_delta(ttm: float,
                                        forward: float,
                                        strike: float,
@@ -1142,7 +1142,7 @@ Digital prices
 ********************************************
 """
 
-@njit
+@njit(cache=True)
 def compute_bsm_digital_price(forward: float,
                               strike: float,
                               ttm: float,
@@ -1203,7 +1203,7 @@ def compute_bsm_digital_price(forward: float,
     return price
 
 
-@njit
+@njit(cache=True)
 def compute_bsm_digital_delta(forward: float,
                               strike: float,
                               ttm: float,

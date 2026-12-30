@@ -32,7 +32,7 @@ _R_MIN = -(1 - np.sqrt(_EPS))
 _R_MAX = 2 / (_EPS * _EPS)
 
 
-@njit
+@njit(cache=True)
 def _log_moneyness(forward: float, strike: float) -> float:
     """Log F/K, preserving nearby inputs and avoiding overflow of the ratio."""
     difference = forward - strike
@@ -44,7 +44,7 @@ def _log_moneyness(forward: float, strike: float) -> float:
     return math.log(forward) - math.log(strike)
 
 
-@njit
+@njit(cache=True)
 def _general_black(x: float, s: float) -> float:
     """Normalized OTM Black price outside the two expansion regions; x <= 0."""
     h, t = x / s, s / 2
@@ -59,7 +59,7 @@ def _general_black(x: float, s: float) -> float:
     return max(0.5 * twice, 0.0)
 
 
-@njit
+@njit(cache=True)
 def _normalised_black(x: float, s: float) -> float:
     """Normalized OTM Black price, equations (2.3)/(3.1), with 2024 regions."""
     if s <= 0:
@@ -76,7 +76,7 @@ def _normalised_black(x: float, s: float) -> float:
     return _general_black(x, s)
 
 
-@njit
+@njit(cache=True)
 def _scaled_black(x: float, s: float) -> tuple[float, float]:
     """Compute b/bprime and log(bprime) jointly, avoiding tiny-price underflow."""
     h, t = x / s, s / 2
@@ -88,7 +88,7 @@ def _scaled_black(x: float, s: float) -> tuple[float, float]:
     return _general_black(x, s) * np.exp(-log_vega), log_vega
 
 
-@njit
+@njit(cache=True)
 def _rational_cubic(
     z: float, lo: float, hi: float, yl: float, yr: float, dl: float, dr: float, control: float
 ) -> float:
@@ -108,7 +108,7 @@ def _rational_cubic(
     ) / (1 + (control - 3) * t * omt)
 
 
-@njit
+@njit(cache=True)
 def _control(
     lo: float, hi: float, yl: float, yr: float, dl: float, dr: float, second: float, right:
     bool, preserve: bool
@@ -139,14 +139,14 @@ def _control(
     return max(r, rmin)
 
 
-@njit
+@njit(cache=True)
 def _inverse_vega(x: float, s: float) -> float:
     """Reciprocal normalized vega for the rational interpolation endpoints."""
     h, t = x / s, s / 2
     return _SQRT_TWO_PI * np.exp(0.5 * (h * h + t * t))
 
 
-@njit
+@njit(cache=True)
 def _rational_guess(beta: float, x: float) -> tuple[float, int]:
     """Initial total volatility from piecewise rational price interpolation."""
     bmax = np.exp(x / 2)
@@ -208,13 +208,13 @@ def _rational_guess(beta: float, x: float) -> tuple[float, int]:
     return -2 * _ncdf_inv_scalar(mapped), 2
 
 
-@njit
+@njit(cache=True)
 def _householder(newton: float, h2: float, h3: float) -> float:
     """Third-order Householder correction (quartic local convergence)."""
     return newton * (1 + 0.5 * newton * h2) / (1 + newton * (h2 + newton * h3 / 6))
 
 
-@njit
+@njit(cache=True)
 def _implied_total_vol(
     beta: float, x: float, max_iters: int, tolerance: float, complement: float
 ) -> float:

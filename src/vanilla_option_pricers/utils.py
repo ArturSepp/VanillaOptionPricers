@@ -27,7 +27,7 @@ ONE_OVER_SQRT_TWO_PI = 0.3989422804014327  # = 1.0 / sqrt(2*pi)
 ONE_OVER_SQRT_TWO = 0.7071067811865475  # = 1.0 / sqrt(2)
 
 
-@vectorize([float64(float64)], nopython=True, cache=False)
+@vectorize([float64(float64)], nopython=True, cache=True)
 def erfcc(x: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
     """
     complementary error function erfc(x).
@@ -49,7 +49,7 @@ def erfcc(x: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
     return math.erfc(x)
 
 
-@vectorize([float64(float64)], nopython=True, cache=False)
+@vectorize([float64(float64)], nopython=True, cache=True)
 def ncdf(x: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
     """
     standard-normal cumulative distribution function N(x).
@@ -70,7 +70,7 @@ def ncdf(x: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
     return 0.5 * math.erfc(-ONE_OVER_SQRT_TWO * x)
 
 
-@njit(cache=False)
+@njit(cache=True)
 def npdf(x: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
     """
     standard-normal probability density function n(x).
@@ -90,7 +90,7 @@ def npdf(x: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
     return ONE_OVER_SQRT_TWO_PI*np.exp(-0.5*np.square(x))
 
 
-@njit(float64(float64), cache=False)
+@njit(float64(float64), cache=True)
 def _ncdf_inv_scalar(probability: float) -> float:
     """Return one standard-normal quantile using a refined Acklam approximation."""
     if math.isnan(probability) or probability < 0.0 or probability > 1.0:
@@ -134,7 +134,7 @@ def _ncdf_inv_scalar(probability: float) -> float:
     return -quantile if upper_tail else quantile
 
 
-@vectorize([float64(float64)], nopython=True, cache=False)
+@vectorize([float64(float64)], nopython=True, cache=True)
 def inv_erf(x: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
     """
     inverse error function erf^{-1}(x).
@@ -172,7 +172,7 @@ def inv_erf(x: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
     return -ONE_OVER_SQRT_TWO * _ncdf_inv_scalar(0.5 * (1.0 - x))
 
 
-@vectorize([float64(float64)], nopython=True, cache=False)
+@vectorize([float64(float64)], nopython=True, cache=True)
 def ncdf_inv(x: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
     """
     inverse standard-normal cdf N^{-1}(x) (the quantile / probit function).
