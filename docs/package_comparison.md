@@ -2,8 +2,8 @@
 myst:
   html_meta:
     description: >-
-      Compare vanilla-option-pricers with QuantLib-Python, vollib, py-vollib-vectorized, and
-      fast-vollib by model scope, array behavior, dependencies, and intended workflow.
+      Compare vanilla-option-pricers, PyFENG, QuantLib-Python, vollib, py-vollib-vectorized
+      and fast-vollib by pricing model, volatility units, array inputs and dependencies.
 ---
 
 # Choosing a vanilla-option pricing package
@@ -13,124 +13,111 @@ myst:
 Implemented in [VanillaOptionPricers](https://github.com/ArturSepp/VanillaOptionPricers).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/VanillaOptionPricers/blob/main/CITATION.cff).
 
-There is no universal winner in this comparison. A two-dependency array kernel, a scalar formula
-library, a pandas-oriented compatibility layer, a multi-backend tensor library, and a full
-derivatives framework solve different problems.
+For a strip of Bachelier options, check the volatility units first. In
+`vanilla-option-pricers`, pass annualised absolute volatility. QuantLib's
+`bachelierBlackFormula` takes the standard deviation to expiry. PyFENG offers
+both Bachelier and Black-Scholes-Merton (BSM) pricing through model classes
+that accept NumPy arrays. [Q3, P1]
 
-This guide compares documented public capabilities, not speed. It does not install the other
-packages or run a performance race. “Not documented” means that the cited public scope did not
-claim the feature; it is not proof that a custom implementation is impossible.
+The tables compare documented interfaces. “Not documented” means the cited sources
+do not specify that capability. The keys refer to the [primary sources](#primary-sources).
 
 ## Release snapshot
 
-Audit date: **2026-08-16**. Versions and release dates come from each distribution's official
-PyPI record.
+Audited **2026-12-30**. The dates below are the first uploads of the listed releases
+on PyPI, in UTC. The capability tables describe this repository at **2.4.0**.
+Its inverse-quote functions, scalar Bachelier vega, gamma and theta, and on-disk
+Numba cache require 2.4.0. The published version at the audit date was **2.3.0.post1**.
 
-| Distribution | Stable version | Latest release in the audited record | Maintenance signal used here |
-|---|---:|---:|---|
-| [`vanilla-option-pricers`](https://pypi.org/project/vanilla-option-pricers/) | 2.3.0.post1 | 2026-12-21 | Package release used for this row. |
-| [`QuantLib`](https://pypi.org/project/QuantLib/) | 1.43 | 2026-07-14 | 2026 release; PyPI classifies the project as mature. |
-| [`vollib`](https://pypi.org/project/vollib/) | 1.0.11 | 2026-06-01 | Canonical distribution and namespace; several 2026 releases. |
-| [`py-vollib-vectorized`](https://pypi.org/project/py-vollib-vectorized/) | 0.1.1 | 2021-02-28 | Historical comparison; no newer PyPI release was present. |
-| [`fast-vollib`](https://pypi.org/project/fast-vollib/) | 0.1.7 | 2026-07-03 | Emerging project with releases from March through July 2026. |
-
-Release recency is context, not a quality score. Recheck it before making a long-lived dependency
-decision.
+| PyPI | `vanilla-option-pricers` | PyFENG | QuantLib-Python | `vollib` | `py-vollib-vectorized` | `fast-vollib` |
+|---|---|---|---|---|---|---|
+| Version and date | 2.3.0.post1, 2026-12-21 [A1] | 0.5.0, 2026-05-26 [P2] | 1.44.1, 2026-12-17 [Q1] | 1.0.11, 2026-06-01 [V2] | 1.0.0, 2026-11-30 [PV3] | 0.2.51, 2026-12-11 [F3] |
 
 ## Model and valuation surface
 
-The source keys in every competitor cell resolve to official package metadata, project
-documentation, repository files, or API references listed under [Primary sources](#primary-sources).
+Black implied volatility (IV) is usually quoted as an annualised fraction. A Black
+formula that returns implied standard deviation gives IV times the square root of the
+time to expiry in years. [Q3]
 
-| Capability | `vanilla-option-pricers` | QuantLib-Python | `vollib` | `py-vollib-vectorized` | `fast-vollib` |
-|---|---|---|---|---|---|
-| Formula and instrument scope | European forward-based BSM and Bachelier kernels. | Broad quantitative-finance framework with instruments, processes, term structures, and replaceable pricing engines. [Q1, Q2] | Black-76, Black-Scholes, and Black-Scholes-Merton formulae. [V1] | Vectorized Black-76, Black-Scholes, and Black-Scholes-Merton functions built on `py_vollib`. [PV1, PV2] | Black-76, Black-Scholes, and Black-Scholes-Merton pricing, IV, Greeks, plus an IV-surface evaluation harness. [F1] |
-| BSM and Black-76 | BSM functions consume a caller-supplied forward and discount factor. | Both Black-76 formula utilities and Black-Scholes-Merton processes are documented. [Q3, Q4] | Separate modules for Black, Black-Scholes, and BSM. [V1] | Vectorizes the corresponding `py_vollib` model families. [PV1] | Three explicit pricing entry points cover Black-76, Black-Scholes, and BSM. [F1] |
-| Bachelier | Yes. `vol` is annualised **absolute normal volatility** in forward/strike units. See [unit convention](bachelier_convention.md). | Yes. The formula API consumes an **absolute maturity standard deviation**, `absolute_vol * sqrt(T)`, and provides Bachelier IV routines. [Q3] | Not in the documented model list. [V1] | Not in the documented model list. [PV1, PV2] | Not in the documented model list. [F1] |
-| Greeks | Selected BSM and normal Greeks; exact coverage varies by helper. See [API inventory](api.md). | `VanillaOption` exposes delta, forward delta, gamma, theta, vega, rho, and other sensitivities when its engine supplies them. [Q5] | Analytical and numerical Greeks for the three documented formula families. [V1] | Vectorized delta, gamma, theta, rho, vega, and an all-Greeks helper. [PV1] | Delta, gamma, theta, rho, vega, and an all-Greeks helper. [F1] |
-| Implied volatility | Transformed-rational/Householder Black IV (adapted from Jaeckel revision 1520); safeguarded Newton/bisection for absolute Bachelier; scalar, slice, and chain helpers. See [IV limits](numerical_accuracy_and_performance.md#implied-volatility-solver-limits). | Instrument-level BSM inversion plus several Black-76 and Bachelier formula routines; there is no single package-wide IV method. [Q3, Q5] | Peter Jaeckel's LetsBeRational method for the three formula families. [V1] | Built on `py_vollib`/LetsBeRational with vectorized, Numba-oriented wrappers. [PV1, PV2] | Vectorized Halley iteration with a compiled bisection fallback. [F1] |
-| Inverse contracts | `IC`/`IP` select branches only; the caller must normalize the coin quote and compute the inverse hedge. See [inverse normalization](inverse_options.md). | Native inverse-contract support was not assessed; it is not claimed by the cited vanilla-option pages. [Q5] | Not documented in the cited public model scope. [V1] | Not documented in the cited public model scope. [PV1, PV2] | Not documented in the cited public model scope. [F1] |
-| Calendars, curves, and instruments | Intentionally absent; callers supply forward, discount factor, and maturity. | Core scope: calendars, term structures, instruments, processes, and pricing engines. [Q1, Q2, Q6] | Not part of the documented formula-library scope. [V1] | Not part of the documented vectorized formula scope. [PV1] | Not part of the documented pricing/IV/Greeks scope. [F1] |
+| Capability | `vanilla-option-pricers` | PyFENG | QuantLib-Python | `vollib` | `py-vollib-vectorized` | `fast-vollib` |
+|---|---|---|---|---|---|---|
+| Model scope | European options on a supplied forward. | BSM, displaced BSM, Bachelier, CEV, SABR and Heston, among others. [P1] | Instruments, stochastic processes and pricing engines. [Q2, Q4, Q5] | Black-76, Black-Scholes and BSM. [V1] | Vectorised Black-76, Black-Scholes and BSM. [PV2] | Black-76, Black-Scholes and BSM, plus simulation and IV surfaces. [F1] |
+| BSM and Black-76 | Supply the forward and discount factor to the BSM functions. | The BSM example uses spot, interest and dividend rates. A separate Black-76 API is not documented. [P1] | Black formula and Black-Scholes-Merton process. [Q3, Q4] | Separate formula modules. [V1] | Separate vectorised functions. [PV2] | Separate pricing functions. [F1] |
+| Bachelier | Pass annualised [absolute volatility](bachelier_convention.md) in forward price units. | Analytic normal option prices. [P1] | Pass `absolute_vol * sqrt(T)` to the pricing formula. [Q3] | Not documented. [V1] | Not documented. [PV2] | Not documented. [F1] |
+| Greeks | BSM and normal delta, vega, gamma and theta. The [API](api.md) includes `compute_normal_vega`, `compute_normal_gamma` and `compute_normal_theta`. | Analytic BSM and Bachelier Greeks. [P1] | Delta, forward delta, gamma, theta, vega and rho on one-asset options. [Q5] | Analytical and numerical Greeks. [V1] | Delta, gamma, theta, rho and vega. [PV1] | Delta, gamma, theta, rho and vega. [F1] |
+| Implied volatility | Black inversion uses a transformed rational guess and Householder steps. Normal IV uses safeguarded Newton steps and bisection. See [solver limits](numerical_accuracy_and_performance.md#implied-volatility-solver-limits). | Both BSM and normal IV. [P1] | Black implied standard deviation, Bachelier IV and instrument-level IV. [Q3, Q5] | Jäckel's LetsBeRational. [V1] | Vectorised inversion from a transformed rational guess. [PV2] | Halley by default for functional calls. Jäckel's Let's Be Rational is selectable. [F4, F5] |
+| Inverse option quotes | Use `compute_bsm_inverse_price`, `infer_bsm_implied_vol_from_inverse_price` and `compute_bsm_premium_adjusted_delta` in the [forward numeraire](inverse_options.md). | Not documented. [P1] | Not documented. [Q3, Q5] | Not documented. [V1] | Not documented. [PV1, PV2] | Not documented. [F1] |
+| Calendars, curves and instruments | Supply maturity, forward and discount factor directly. | A calendar and curve framework is not documented. [P1] | Calendars, yield term structures and option objects. [Q5, Q6] | Not documented. [V1] | Not documented. [PV1, PV2] | Contract objects, bonds and discount curves. [F1] |
+
+The 2026 fast-vollib paper describes the vectorised Let's Be Rational solver as
+experimental. The current guide documents `solver="jackel"` for NumPy, PyTorch
+and JAX and marks the direct `jackel_iv_triton` kernel as experimental. [F4, F5]
 
 ## Inputs, dependencies, and execution
 
-| Capability | `vanilla-option-pricers` | QuantLib-Python | `vollib` | `py-vollib-vectorized` | `fast-vollib` |
-|---|---|---|---|---|---|
-| Scalar and batch inputs | Scalar Numba dispatchers, five NumPy-broadcasting convenience wrappers, and explicit slice/grid/chain helpers. | Python bindings expose C++ objects and scalar-valued formula/instrument APIs. A standardized NumPy batch API was not assessed. [Q2, Q3, Q5] | Documented examples use scalar formula calls. A native batch contract is not documented. [V1] | Accepts scalars, tuples, lists, NumPy arrays, pandas Series, and one-column DataFrames. [PV1] | Vectorized scalar/array calls and a DataFrame helper; examples mix scalar and array inputs. [F1] |
-| Broadcasting and alignment | Only the five `*_vector` wrappers promise NumPy broadcasting. Slice/grid/chain helpers require their documented layouts. See [shape contract](array_shapes_and_numba.md#shape-contract). | NumPy broadcasting or alignment semantics are not documented by the cited bindings/API pages. [Q2, Q3] | Broadcasting semantics are not documented by the cited project page. [V1] | Automatic broadcasting is documented after importing the monkey patch; dedicated utility functions are also available. [PV1] | The quick start demonstrates scalar/array batch inputs; a complete cross-backend broadcasting contract was not found, so unusual shapes should be tested. [F1] |
-| Core numerical/data dependencies | NumPy and Numba only. | Compiled QuantLib C++ Python wheels; the cited package page does not present a pandas/SciPy array layer. [Q1, Q2] | Current project documentation lists NumPy, pandas, SciPy, and the LetsBeRational support packages. [V1] | Requires `py_vollib`, Numba, NumPy, pandas, SciPy, and `py_lets_be_rational`. [PV2] | Default dependencies include NumPy, SciPy, pandas, joblib, and psutil; PyTorch, JAX, and Numba are optional extras. [F2] |
-| CPU and GPU backends | CPU through NumPy/Numba; no GPU backend. | Compiled C++ CPU library exported to Python; no GPU backend is claimed on the cited project surfaces. [Q1, Q2] | CPU-oriented Python implementation; no GPU backend is documented. [V1] | Numba CPU speedups are documented; no GPU backend is documented. [PV1] | NumPy default, PyTorch with CUDA, and JAX with JIT; automatic selection prefers CUDA, then JAX, then NumPy. [F1] |
-| JIT cold start | First call for each new Numba signature compiles; the five `numpy.vectorize` wrappers remain Python convenience loops. See [first-call compilation](array_shapes_and_numba.md#first-call-compilation). | No Python JIT contract is documented; installation uses prebuilt compiled bindings where a wheel is available. [Q1, Q2] | No JIT contract is documented. [V1] | Numba is required for its speedups, so first-use compilation is relevant; the project does not publish a complete cold-start contract. [PV1, PV2] | Backend-dependent: JAX is explicitly JIT-based; NumPy is the default, and Numba is an optional extra. [F1, F2] |
-| Intended fit | Small, explicit array kernels inside calibration, surface-fitting, or research pipelines where the caller owns market conventions. | Applications needing dates, calendars, curves, instruments, processes, and interchangeable engines. [Q1, Q2, Q6] | Focused scalar Black/BS/BSM price, IV, and Greek calculations. [V1] | Existing NumPy/pandas workflows that want the historical `py_vollib` monkey-patch or utility API. [PV1] | Batch/tensor work that benefits from NumPy, PyTorch/CUDA, JAX, DataFrames, or differentiable surface checks. [F1, F2] |
+| Capability | `vanilla-option-pricers` | PyFENG | QuantLib-Python | `vollib` | `py-vollib-vectorized` | `fast-vollib` |
+|---|---|---|---|---|---|---|
+| Scalar and batch inputs | Scalar kernels, five `*_vector` wrappers and explicit slice, grid and chain helpers. | Python model classes accept NumPy arrays. [P1] | Scalar formula arguments and instrument objects. [Q3, Q5] | Scalar examples. A batch interface is not documented. [V1] | Scalars, tuples, lists, NumPy arrays and pandas inputs. Optional Polars expressions. [PV1] | Scalars, arrays, tensors and a pandas DataFrame helper. [F1] |
+| Broadcasting and alignment | The five wrappers broadcast. Other array helpers require [specific shapes](array_shapes_and_numba.md#shape-contract). | The BSM example combines two volatilities and three strikes into a 2 × 3 result. [P1] | NumPy broadcasting is not documented. [Q3, Q5] | Not documented. [V1] | Automatic broadcasting. Pandas results retain the input index. [PV1, PV2] | The example combines scalar spot with arrays of strikes and option flags. [F1] |
+| Core dependencies | NumPy and Numba. | NumPy, SciPy, pandas and mathpf. [P2] | Python bindings to the QuantLib C++ library. [Q1, Q2] | NumPy, SciPy, pandas, simplejson and the rational approximation support packages. [V2] | vollib, Numba, NumPy and pandas. [PV3] | NumPy, SciPy, pandas, joblib and psutil. [F2] |
+| CPU and GPU backends | NumPy and Numba on the CPU. | NumPy arrays. A GPU backend is not documented. [P1] | C++ via SWIG. A GPU backend is not documented for these formulae. [Q2, Q3] | GPU support is not documented. [V1] | Numba. GPU support is not documented. [PV1] | NumPy by default, PyTorch with CUDA or JAX. [F1, F2] |
+| Compilation and reuse | Numba [caches compiled signatures on disk](array_shapes_and_numba.md#first-call-compilation). A new signature may need compilation. | PyFENG describes its own code as pure Python without compiled C/C++ extensions. [P1] | Compiled wheels. Python JIT behaviour is not documented. [Q1, Q2] | JIT behaviour is not documented. [V1] | Numba is required. The optional Polars interface uses a compiled plugin. [PV1, PV3] | JAX supports JIT compilation. Numba is optional. [F1, F2] |
+| Intended use | Calibration and surface fitting with caller-supplied market inputs. | Reference models for academic research. [P1] | Valuation with dated instruments and curves. [Q2, Q5, Q6] | Scalar formula calls. [V1] | Vectorised functions and tabular workflows. [PV1] | Array and tensor workflows, simulation and surface analysis. [F1] |
 
 ## Workflow-based choice guide
 
-Choose **QuantLib-Python** when a vanilla option is one instrument inside a dated market model:
-you need calendars, day counts, bootstrapped curves, volatility term structures, exercise objects,
-and interchangeable analytic, finite-difference, or Monte Carlo engines. That framework scope is
-the feature, even when it is more machinery than a single formula call requires. [Q1, Q2, Q6]
-
-Choose **`vollib`** when the task is a focused scalar Black-76, Black-Scholes, or BSM calculation
-and you specifically want the canonical package's LetsBeRational IV path and analytical or
-numerical Greeks. [V1]
-
-Choose **`py-vollib-vectorized`** when maintaining an existing workflow that already relies on its
-`py_vollib` monkey patch, pandas inputs, return-format conventions, or dedicated vectorized
-utilities. Its last audited PyPI release is from 2021, so validate it against your supported
-Python/NumPy/Numba stack before adopting it in a new long-lived environment. [PV1, PV2, PV3]
-
-Choose **`fast-vollib`** when arrays or tensors must move between NumPy, PyTorch/CUDA, and JAX, or
-when a pandas helper and differentiable IV-surface diagnostics belong in the same package. Its
-0.x version and recent release history are reasons to pin and test the exact API, not reasons to
-reject or prefer it automatically. [F1, F2, F3]
-
-Choose **`vanilla-option-pricers`** when the inputs are already normalized forwards, discount
-factors, maturities, strikes, and option codes; BSM and absolute-Bachelier kernels are enough; and
-keeping the runtime surface to NumPy plus Numba matters. Its explicit slice/grid/chain contracts
-can suit calibration loops, but it is the wrong choice if you need calendars, curves, pandas,
-GPU tensors, or a general instrument object model.
-
-It is also reasonable to use more than one package: for example, build curves and schedules in a
-framework and pass audited forward/discount inputs to a small array kernel. The integration layer
-must own unit, discounting, day-count, and payoff-convention checks.
+- Choose **`vanilla-option-pricers`** for calibration loops that already have forwards,
+  discount factors and aligned strikes. For premiums in coin, use the explicit inverse
+  functions. The `IC` and `IP` codes alone do not convert the quote.
+- Choose **PyFENG** for academic work that compares reference models through a
+  class-based NumPy interface, for example BSM and Bachelier alongside SABR. [P1]
+- Choose **QuantLib-Python** when you need to build the schedule and curves as well as
+  value the instrument. You can also pass the resulting forwards and discount factors
+  to a separate pricing function. [Q2, Q5, Q6]
+- Choose **`vollib`** for scalar Black-family prices, implied volatilities and
+  analytical or numerical Greeks. [V1]
+- Choose **`py-vollib-vectorized`** for broadcasting over arrays or working with pandas
+  or Polars. Importing it patches `vollib` throughout the process by default. You can
+  disable the patch and still call the vectorised functions directly. [PV1, PV2]
+- Choose **`fast-vollib`** when a workflow needs PyTorch or JAX tensors, simulation
+  or IV surface diagnostics alongside vanilla pricing. [F1, F4]
 
 ## Comparison limits
 
-- This is a documentation audit, not an exhaustive source-code or numerical audit of the other
-  projects.
-- No competitor was installed, timed, or used as a test oracle.
-- “Not documented” cells avoid treating the absence of a feature from a public overview as proof
-  of impossibility.
-- Backend behavior, optional extras, and compatibility can change between releases. Pin versions
-  and test the shapes, dtypes, devices, and boundary cases used by your application.
-- Adoption counters are deliberately omitted because they do not determine technical fit.
+This audit covers the public documentation, project repositories and release metadata.
+No other package was installed, imported, timed or used as a numerical reference.
+Project documentation can change independently of PyPI releases. Check the units,
+array shapes and optional dependencies for the version you use.
 
 ## Primary sources
 
-- **Q1:** [QuantLib 1.43 on PyPI](https://pypi.org/project/QuantLib/) — version, release date,
-  maturity classifier, compiled wheel distribution, and project scope.
-- **Q2:** [QuantLib project](https://www.quantlib.org/) and
-  [official bindings repository](https://github.com/lballabio/QuantLib-SWIG) — framework and
-  Python-binding scope.
-- **Q3:** [QuantLib Black/Bachelier formula API](https://rkapl123.github.io/QLAnnotatedSource/d5/d2f/blackformula_8hpp.html)
-  — Black-76, standard-deviation inputs, IV routines, and Bachelier functions.
-- **Q4:** [QuantLib Black-Scholes-Merton process API](https://rkapl123.github.io/QLAnnotatedSource/dc/dbb/class_quant_lib_1_1_black_scholes_merton_process.html).
-- **Q5:** [QuantLib `VanillaOption` API](https://rkapl123.github.io/QLAnnotatedSource/d2/d47/class_quant_lib_1_1_vanilla_option.html)
-  — instrument Greeks and implied volatility.
-- **Q6:** [QuantLib `TermStructure` API](https://rkapl123.github.io/QLAnnotatedSource/d7/dbb/class_quant_lib_1_1_term_structure.html)
-  and [pricing-engine design](https://www.quantlib.org/quep/quep005.html).
-- **V1:** [`vollib` official repository](https://github.com/vollib/py_vollib) and
-  [PyPI record](https://pypi.org/project/vollib/) — canonical namespace, formula families,
-  Greeks, LetsBeRational IV, dependencies, version, and release date.
-- **PV1:** [`py_vollib_vectorized` official repository](https://github.com/marcdemers/py_vollib_vectorized)
-  — inputs, broadcasting, Numba behavior, model families, Greeks, and DataFrame helper.
-- **PV2:** [`py-vollib-vectorized` 0.1.1 release metadata](https://pypi.org/pypi/py-vollib-vectorized/0.1.1/json)
-  — dependencies and declared scope.
-- **PV3:** [`py-vollib-vectorized` PyPI record](https://pypi.org/project/py-vollib-vectorized/)
-  — version and release date.
-- **F1:** [`fast-vollib` official repository](https://github.com/raeidsaqur/fast-vollib) — model
-  families, IV method, Greeks, array/DataFrame API, surface harness, and backend selection.
-- **F2:** [`fast-vollib` package metadata](https://github.com/raeidsaqur/fast-vollib/blob/main/pyproject.toml)
-  — default dependencies and optional backends/extras.
-- **F3:** [`fast-vollib` PyPI record](https://pypi.org/project/fast-vollib/) — version and release
-  history.
+- **A1:** [vanilla-option-pricers on PyPI](https://pypi.org/project/vanilla-option-pricers/) — published release.
+- **P1:** [PyFENG documentation](https://pyfeng.readthedocs.io/) — models, academic use,
+  Python classes, implementation and NumPy examples.
+- **P2:** [PyFENG on PyPI](https://pypi.org/project/pyfeng/) and
+  [0.5.0 metadata](https://pypi.org/pypi/pyfeng/0.5.0/json) — release and dependencies.
+- **Q1:** [QuantLib on PyPI](https://pypi.org/project/QuantLib/) — release and binary wheels.
+- **Q2:** [QuantLib](https://www.quantlib.org/) and
+  [QuantLib-SWIG](https://github.com/lballabio/QuantLib-SWIG) — C++ library and Python bindings.
+- **Q3:** QuantLib [Black and Bachelier formulae](https://github.com/lballabio/QuantLib/blob/master/ql/pricingengines/blackformula.hpp)
+  and [bindings](https://github.com/lballabio/QuantLib-SWIG/blob/master/SWIG/blackformula.i) — volatility units and inversion.
+- **Q4:** QuantLib [stochastic processes](https://github.com/lballabio/QuantLib-SWIG/blob/master/SWIG/stochasticprocess.i) — Black and BSM processes.
+- **Q5:** QuantLib [option bindings](https://github.com/lballabio/QuantLib-SWIG/blob/master/SWIG/options.i) — instruments, Greeks, engines and IV.
+- **Q6:** QuantLib [calendars](https://github.com/lballabio/QuantLib-SWIG/blob/master/SWIG/calendars.i)
+  and [term structures](https://github.com/lballabio/QuantLib-SWIG/blob/master/SWIG/termstructures.i).
+- **V1:** [vollib repository](https://github.com/vollib/py_vollib) — scalar examples,
+  models, Greeks and LetsBeRational.
+- **V2:** [vollib on PyPI](https://pypi.org/project/vollib/) and
+  [1.0.11 metadata](https://pypi.org/pypi/vollib/1.0.11/json) — release and dependencies.
+- **PV1:** [py-vollib-vectorized repository](https://github.com/marcdemers/py_vollib_vectorized)
+  — process-wide patch, arrays, pandas, Polars and Greeks.
+- **PV2:** py-vollib-vectorized [pricing functions](https://github.com/marcdemers/py_vollib_vectorized/blob/main/py_vollib_vectorized/models.py)
+  and [IV functions](https://github.com/marcdemers/py_vollib_vectorized/blob/main/py_vollib_vectorized/implied_volatility.py) — models, broadcasting and inversion.
+- **PV3:** [py-vollib-vectorized on PyPI](https://pypi.org/project/py-vollib-vectorized/) and
+  [1.0.0 metadata](https://pypi.org/pypi/py-vollib-vectorized/1.0.0/json) — release and dependencies.
+- **F1:** [fast-vollib 0.2.51](https://github.com/raeidsaqur/fast-vollib/blob/v0.2.51/README.md) — models, contracts,
+  arrays, backends, Greeks and IV surfaces.
+- **F2:** [fast-vollib 0.2.51 metadata](https://pypi.org/pypi/fast-vollib/0.2.51/json) — dependencies and extras.
+- **F3:** [fast-vollib on PyPI](https://pypi.org/project/fast-vollib/) — release history.
+- **F4:** [fast-vollib Jäckel IV guide](https://raeidsaqur.github.io/fast-vollib/jackel/) — solver choices and experimental kernel.
+- **F5:** Saqur, R. (2026), [Fast-Vollib](https://arxiv.org/abs/2604.27210), arXiv:2604.27210 — software paper and original solver description.
