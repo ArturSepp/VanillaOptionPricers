@@ -165,9 +165,11 @@ def compute_bsm_vanilla_slice_prices(ttm: float,
                                          optiontype=optiontype,
                                          discfactor=discfactor)
 
-    bsm_prices = np.zeros_like(strikes)
+    if not (len(strikes) == len(vols) == len(optiontypes)):
+        raise ValueError("strikes, vols and optiontypes must have equal lengths")
+    bsm_prices = np.empty_like(strikes, dtype=np.float64)
     for idx, (strike, vol, optiontype) in enumerate(zip(strikes, vols, optiontypes)):
-        bsm_prices[idx] = f(strike, vol, optiontype)
+        bsm_prices[idx] = f(np.float64(strike), vol, optiontype)
     return bsm_prices
 
 
@@ -210,9 +212,9 @@ def compute_bsm_forward_grid_prices(ttm: float,
                                          optiontype=optiontype,
                                          discfactor=discfactor)
 
-    bsm_prices = np.zeros_like(forwards)
+    bsm_prices = np.empty_like(forwards, dtype=np.float64)
     for idx, forward in enumerate(forwards):
-        bsm_prices[idx] = f(forward)
+        bsm_prices[idx] = f(np.float64(forward))
     return bsm_prices
 
 
@@ -261,7 +263,7 @@ def compute_bsm_vanilla_delta(ttm: float,
     Raises
     ------
     NotImplementedError
-        for unsupported `optiontype` at the intrinsic boundary.
+        for unsupported `optiontype`.
     """
     if is_intrinsic(ttm=ttm, vol=vol):
         if optiontype == 'C' or optiontype == 'IC':
@@ -277,8 +279,10 @@ def compute_bsm_vanilla_delta(ttm: float,
             d1_sign = 1.0
         elif optiontype == 'P':
             d1_sign = - 1.0
-        else:
+        elif optiontype == 'IC' or optiontype == 'IP':
             d1_sign = 0.0
+        else:
+            raise NotImplementedError("optiontype")
         bsm_deltas = discfactor * d1_sign * ncdf(d1_sign * d1)
     return bsm_deltas
 
@@ -321,7 +325,9 @@ def compute_bsm_vanilla_slice_deltas(ttm: float,
                                          strike=strike,
                                          optiontype=optiontype)
 
-    bsm_deltas = np.zeros_like(strikes)
+    if not (len(strikes) == len(vols) == len(optiontypes)):
+        raise ValueError("strikes, vols and optiontypes must have equal lengths")
+    bsm_deltas = np.empty_like(strikes, dtype=np.float64)
     for idx, (strike, vol, optiontype) in enumerate(zip(strikes, vols, optiontypes)):
         bsm_deltas[idx] = f(strike, vol, optiontype)
     return bsm_deltas
@@ -355,6 +361,14 @@ def compute_bsm_vanilla_deltas_ttms(ttms: np.ndarray,
     List[np.ndarray]
         per-expiry forward-delta slices.
     """
+    if not (len(ttms) == len(forwards) == len(strikes_ttms) == len(vols_ttms)
+            == len(optiontypes_ttms)):
+        raise ValueError("ttms, forwards, strikes_ttms, vols_ttms and optiontypes_ttms "
+                         "must have equal lengths")
+    for i in range(len(ttms)):
+        if not (len(strikes_ttms[i]) == len(vols_ttms[i]) == len(optiontypes_ttms[i])):
+            raise ValueError("strikes_ttms, vols_ttms and optiontypes_ttms must have "
+                             "equal lengths per expiry")
     deltas_ttms = List()
     for ttm, forward, vols_ttm, strikes_ttm, optiontypes_ttm in zip(ttms, forwards, vols_ttms, strikes_ttms, optiontypes_ttms):
         deltas_ttms.append(compute_bsm_vanilla_slice_deltas(ttm=ttm, forward=forward, strikes=strikes_ttm, vols=vols_ttm, optiontypes=optiontypes_ttm))
@@ -400,7 +414,7 @@ def compute_bsm_vanilla_grid_deltas(ttm: float,
                                          optiontype=optiontype,
                                          discfactor=discfactor)
 
-    bsm_deltas = np.zeros_like(forwards)
+    bsm_deltas = np.empty_like(forwards, dtype=np.float64)
     for idx, forward in enumerate(forwards):
         bsm_deltas[idx] = f(forward)
     return bsm_deltas
@@ -553,6 +567,14 @@ def compute_bsm_vegas_ttms(ttms: np.ndarray,
     List[np.ndarray]
         per-expiry vega slices.
     """
+    if not (len(ttms) == len(forwards) == len(strikes_ttms) == len(vols_ttms)
+            == len(optiontypes_ttms)):
+        raise ValueError("ttms, forwards, strikes_ttms, vols_ttms and optiontypes_ttms "
+                         "must have equal lengths")
+    for i in range(len(ttms)):
+        if not (len(strikes_ttms[i]) == len(vols_ttms[i]) == len(optiontypes_ttms[i])):
+            raise ValueError("strikes_ttms, vols_ttms and optiontypes_ttms must have "
+                             "equal lengths per expiry")
     vegas_ttms = List()
     for ttm, forward, vols_ttm, strikes_ttm, optiontypes_ttm in zip(ttms, forwards, vols_ttms, strikes_ttms, optiontypes_ttms):
         vegas_ttms.append(compute_bsm_slice_vegas(ttm=ttm, forward=forward, strikes=strikes_ttm, vols=vols_ttm, optiontypes=optiontypes_ttm))
@@ -726,14 +748,16 @@ def infer_bsm_ivols_from_model_slice_prices(ttm: float,
     np.ndarray
         implied vols, aligned with `strikes`.
     """
-    model_vol_ttm = np.zeros_like(strikes)
+    if not (len(strikes) == len(model_prices) == len(optiontypes)):
+        raise ValueError("strikes, model_prices and optiontypes must have equal lengths")
+    model_vol_ttm = np.empty_like(strikes, dtype=np.float64)
     for idx, (strike, model_price, optiontype) in enumerate(zip(strikes, model_prices, optiontypes)):
         if np.isnan(model_price) or np.isclose(model_price, 0.0):
             model_vol_ttm[idx] = np.nan if is_bounds_to_nan else vol_lower
         else:
             model_vol_ttm[idx] = infer_bsm_implied_vol(forward=forward, ttm=ttm, discfactor=discfactor,
                                                        given_price=model_price,
-                                                       strike=strike,
+                                                       strike=np.float64(strike),
                                                        optiontype=optiontype,
                                                        vol_lower=vol_lower,
                                                        vol_upper=vol_upper,
@@ -873,11 +897,13 @@ def infer_bsm_ivols_from_slice_prices(ttm: float,
     np.ndarray
         implied vols, aligned with `strikes`.
     """
-    model_vol_ttm = np.zeros_like(strikes)
+    if not (len(strikes) == len(model_prices) == len(optiontypes)):
+        raise ValueError("strikes, model_prices and optiontypes must have equal lengths")
+    model_vol_ttm = np.empty_like(strikes, dtype=np.float64)
     for idx, (strike, model_price, optiontype) in enumerate(zip(strikes, model_prices, optiontypes)):
         model_vol_ttm[idx] = infer_bsm_implied_vol(forward=forward, ttm=ttm, discfactor=discfactor,
                                                    given_price=model_price,
-                                                   strike=strike,
+                                                   strike=np.float64(strike),
                                                    optiontype=optiontype)
     return model_vol_ttm
 
@@ -914,15 +940,23 @@ def infer_bsm_ivols_from_model_chain_prices(ttms: np.ndarray,
     List[np.ndarray]
         per-expiry implied-vol slices.
     """
+    if not (len(ttms) == len(forwards) == len(discfactors) == len(strikes_ttms)
+            == len(optiontypes_ttms) == len(model_prices_ttms)):
+        raise ValueError("ttms, forwards, discfactors, strikes_ttms, optiontypes_ttms and "
+                         "model_prices_ttms must have equal lengths")
+    for i in range(len(ttms)):
+        if not (len(strikes_ttms[i]) == len(optiontypes_ttms[i]) == len(model_prices_ttms[i])):
+            raise ValueError("strikes_ttms, optiontypes_ttms and model_prices_ttms must have "
+                             "equal lengths per expiry")
     model_vol_ttms = List()
     for ttm, forward, discfactor, strikes, optiontypes, model_prices_ttm in zip(ttms, forwards, discfactors,
                                                                                 strikes_ttms, optiontypes_ttms,
                                                                                 model_prices_ttms):
-        model_vol = np.zeros_like(strikes)
+        model_vol = np.empty_like(strikes, dtype=np.float64)
         for idx, (strike, model_price, optiontype) in enumerate(zip(strikes, model_prices_ttm, optiontypes)):
             model_vol[idx] = infer_bsm_implied_vol(forward=forward, ttm=ttm, discfactor=discfactor,
                                                    given_price=model_price,
-                                                   strike=strike,
+                                                   strike=np.float64(strike),
                                                    optiontype=optiontype)
         model_vol_ttms.append(model_vol)
     return model_vol_ttms

@@ -94,7 +94,7 @@ def compute_normal_price(forward: float,
     return discfactor * (intrinsic + time_value)
 
 
-@njit(cache=False, fastmath=True)
+@njit(cache=False)
 def compute_normal_slice_prices(ttm: float,
                                 forward: float,
                                 strikes: np.ndarray,
@@ -132,7 +132,9 @@ def compute_normal_slice_prices(ttm: float,
                                     strike=strike,
                                     optiontype=optiontype,
                                     discfactor=discfactor)
-    normal_prices = np.zeros_like(strikes)
+    if not (len(strikes) == len(vols) == len(optiontypes)):
+        raise ValueError("strikes, vols and optiontypes must have equal lengths")
+    normal_prices = np.empty_like(strikes, dtype=np.float64)
     for idx, (strike, vol, optiontype) in enumerate(zip(strikes, vols, optiontypes)):
         normal_prices[idx] = f(strike, vol, optiontype)
     return normal_prices
@@ -171,7 +173,7 @@ def compute_normal_delta_to_strike(ttm: float,
     return strike
 
 
-@njit(cache=False, fastmath=True)
+@njit(cache=False)
 def compute_normal_delta_from_lognormal_vol(ttm: float,
                                             forward: float,
                                             strike: float,
@@ -220,7 +222,7 @@ def compute_normal_delta_from_lognormal_vol(ttm: float,
     return delta
 
 
-@njit(cache=False, fastmath=True)
+@njit(cache=False)
 def compute_normal_delta(ttm: float,
                          forward: float,
                          strike: float,
@@ -252,7 +254,12 @@ def compute_normal_delta(ttm: float,
     Returns
     -------
     float
-        normal delta; np.nan for unsupported optiontype.
+        normal delta, or np.nan for 'IC' and 'IP'.
+
+    Raises
+    ------
+    NotImplementedError
+        for any other option code.
     """
     sdev = vol * np.sqrt(ttm)
     d = (forward - strike) / sdev
@@ -260,12 +267,14 @@ def compute_normal_delta(ttm: float,
         normal_delta = discfactor * ncdf(d)
     elif optiontype == 'P':
         normal_delta = - discfactor * ncdf(-d)
-    else:
+    elif optiontype == 'IC' or optiontype == 'IP':
         normal_delta = np.nan
+    else:
+        raise NotImplementedError("optiontype")
     return normal_delta
 
 
-@njit(cache=False, fastmath=True)
+@njit(cache=False)
 def compute_normal_slice_deltas(ttm: Union[float, np.ndarray],
                                 forward: Union[float, np.ndarray],
                                 strikes: Union[float, np.ndarray],
@@ -297,16 +306,30 @@ def compute_normal_slice_deltas(ttm: Union[float, np.ndarray],
     Returns
     -------
     float or np.ndarray
-        normal deltas, aligned with `strikes`.
+        normal deltas, aligned with `strikes`, with np.nan for 'IC' and 'IP'.
+
+    Raises
+    ------
+    NotImplementedError
+        for any other option code.
     """
     sdev = vols * np.sqrt(ttm)
     d = (forward - strikes) / sdev
-    d1_sign = np.where(np.array([op == 'C' for op in optiontypes]), 1.0, -1.0)
+    d1_sign = np.empty(len(optiontypes), dtype=np.float64)
+    for i, code in enumerate(optiontypes):
+        if code == 'C':
+            d1_sign[i] = 1.0
+        elif code == 'P':
+            d1_sign[i] = -1.0
+        elif code == 'IC' or code == 'IP':
+            d1_sign[i] = np.nan
+        else:
+            raise NotImplementedError("optiontype")
     normal_deltas = discfactor * d1_sign * ncdf(d1_sign * d)
     return normal_deltas
 
 
-@njit(cache=False, fastmath=True)
+@njit(cache=False)
 def compute_normal_deltas_ttms(ttms: np.ndarray,
                                forwards: np.ndarray,
                                strikes_ttms: List[np.ndarray],
@@ -334,13 +357,21 @@ def compute_normal_deltas_ttms(ttms: np.ndarray,
     List[np.ndarray]
         per-expiry normal-delta slices.
     """
+    if not (len(ttms) == len(forwards) == len(strikes_ttms) == len(vols_ttms)
+            == len(optiontypes_ttms)):
+        raise ValueError("ttms, forwards, strikes_ttms, vols_ttms and optiontypes_ttms "
+                         "must have equal lengths")
+    for i in range(len(ttms)):
+        if not (len(strikes_ttms[i]) == len(vols_ttms[i]) == len(optiontypes_ttms[i])):
+            raise ValueError("strikes_ttms, vols_ttms and optiontypes_ttms must have "
+                             "equal lengths per expiry")
     deltas_ttms = List()
     for ttm, forward, vols, strikes, optiontypes in zip(ttms, forwards, vols_ttms, strikes_ttms, optiontypes_ttms):
         deltas_ttms.append(compute_normal_slice_deltas(ttm=ttm, forward=forward, strikes=strikes, vols=vols, optiontypes=optiontypes))
     return deltas_ttms
 
 
-@njit(cache=False, fastmath=True)
+@njit(cache=False)
 def compute_normal_slice_vegas(ttm: float,
                                forward: float,
                                strikes: np.ndarray,
@@ -378,7 +409,7 @@ def compute_normal_slice_vegas(ttm: float,
     return vegas
 
 
-@njit(cache=False, fastmath=True)
+@njit(cache=False)
 def compute_normal_vegas_ttms(ttms: np.ndarray,
                               forwards: np.ndarray,
                               strikes_ttms: List[np.ndarray],
@@ -406,6 +437,14 @@ def compute_normal_vegas_ttms(ttms: np.ndarray,
     List[np.ndarray]
         per-expiry normal-vega slices.
     """
+    if not (len(ttms) == len(forwards) == len(strikes_ttms) == len(vols_ttms)
+            == len(optiontypes_ttms)):
+        raise ValueError("ttms, forwards, strikes_ttms, vols_ttms and optiontypes_ttms "
+                         "must have equal lengths")
+    for i in range(len(ttms)):
+        if not (len(strikes_ttms[i]) == len(vols_ttms[i]) == len(optiontypes_ttms[i])):
+            raise ValueError("strikes_ttms, vols_ttms and optiontypes_ttms must have "
+                             "equal lengths per expiry")
     vegas_ttms = List()
     for ttm, forward, vols_ttm, strikes_ttm, optiontypes_ttm in zip(ttms, forwards, vols_ttms, strikes_ttms, optiontypes_ttms):
         vegas_ttms.append(compute_normal_slice_vegas(ttm=ttm, forward=forward, strikes=strikes_ttm, vols=vols_ttm, optiontypes=optiontypes_ttm))
@@ -534,7 +573,7 @@ def infer_normal_implied_vol(forward: float,
     return rts
 
 
-@njit(cache=False, fastmath=True)
+@njit(cache=False)
 def infer_normal_ivols_from_model_slice_prices(ttm: float,
                                                forward: float,
                                                strikes: np.ndarray,
@@ -565,7 +604,9 @@ def infer_normal_ivols_from_model_slice_prices(ttm: float,
     np.ndarray
         absolute normal implied vols, aligned with `strikes` (np.nan where not invertible).
     """
-    model_vol_ttm = np.zeros_like(strikes)
+    if not (len(strikes) == len(model_prices) == len(optiontypes)):
+        raise ValueError("strikes, model_prices and optiontypes must have equal lengths")
+    model_vol_ttm = np.empty_like(strikes, dtype=np.float64)
     for idx, (strike, model_price, optiontype) in enumerate(zip(strikes, model_prices, optiontypes)):
         model_vol_ttm[idx] = infer_normal_implied_vol(forward=forward, ttm=ttm, discfactor=discfactor,
                                                       given_price=model_price,
@@ -574,14 +615,14 @@ def infer_normal_ivols_from_model_slice_prices(ttm: float,
     return model_vol_ttm
 
 
-@njit(cache=False, fastmath=True)
+@njit(cache=False)
 def infer_normal_ivols_from_slice_prices(ttm: float,
                                          forward: float,
                                          discfactor: float,
                                          strikes: np.ndarray,
                                          optiontypes: np.ndarray,
                                          model_prices: np.ndarray
-                                         ) -> List:
+                                         ) -> np.ndarray:
     """
     absolute normal implied vols for an aligned slice of prices at one expiry.
 
@@ -608,7 +649,9 @@ def infer_normal_ivols_from_slice_prices(ttm: float,
     np.ndarray
         absolute normal implied vols, aligned with `strikes`.
     """
-    model_vol_ttm = np.zeros_like(strikes)
+    if not (len(strikes) == len(model_prices) == len(optiontypes)):
+        raise ValueError("strikes, model_prices and optiontypes must have equal lengths")
+    model_vol_ttm = np.empty_like(strikes, dtype=np.float64)
     for idx, (strike, model_price, optiontype) in enumerate(zip(strikes, model_prices, optiontypes)):
         model_vol_ttm[idx] = infer_normal_implied_vol(forward=forward, ttm=ttm, discfactor=discfactor,
                                                       given_price=model_price,
@@ -618,7 +661,7 @@ def infer_normal_ivols_from_slice_prices(ttm: float,
 
 
 @_chain_iv_inputs
-@njit(cache=False, fastmath=True)
+@njit(cache=False)
 def infer_normal_ivols_from_chain_prices(ttms: np.ndarray,
                                          forwards: np.ndarray,
                                          discfactors: np.ndarray,
@@ -649,9 +692,17 @@ def infer_normal_ivols_from_chain_prices(ttms: np.ndarray,
     List[np.ndarray]
         per-expiry absolute-normal-implied-vol slices.
     """
+    if not (len(ttms) == len(forwards) == len(discfactors) == len(strikes_ttms)
+            == len(optiontypes_ttms) == len(model_prices_ttms)):
+        raise ValueError("ttms, forwards, discfactors, strikes_ttms, optiontypes_ttms and "
+                         "model_prices_ttms must have equal lengths")
+    for i in range(len(ttms)):
+        if not (len(strikes_ttms[i]) == len(optiontypes_ttms[i]) == len(model_prices_ttms[i])):
+            raise ValueError("strikes_ttms, optiontypes_ttms and model_prices_ttms must have "
+                             "equal lengths per expiry")
     model_vol_ttms = List()
     for ttm, forward, discfactor, strikes, optiontypes, model_prices in zip(ttms, forwards, discfactors, strikes_ttms, optiontypes_ttms, model_prices_ttms):
-        model_vol_ttm = np.zeros_like(strikes)
+        model_vol_ttm = np.empty_like(strikes, dtype=np.float64)
         for idx, (strike, model_price, optiontype) in enumerate(zip(strikes, model_prices, optiontypes)):
             model_vol_ttm[idx] = infer_normal_implied_vol(forward=forward, ttm=ttm, discfactor=discfactor,
                                                           given_price=model_price,

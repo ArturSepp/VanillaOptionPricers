@@ -70,7 +70,7 @@ def ncdf(x: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
     return 0.5 * math.erfc(-ONE_OVER_SQRT_TWO * x)
 
 
-@njit(cache=False, fastmath=True)
+@njit(cache=False)
 def npdf(x: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
     """
     standard-normal probability density function n(x).

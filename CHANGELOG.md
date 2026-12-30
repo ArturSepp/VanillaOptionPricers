@@ -4,8 +4,28 @@ Entries start at 1.2.4. For earlier releases see the git log.
 
 ## [Unreleased]
 
+### Changed
+
 - Require Docutils 0.23.1 or later to address CVE-2026-144963 and CVE-2026-144966.
   Documentation builds use Python 3.13. Runtime Python support is unchanged.
+- `compute_bsm_vanilla_delta`, `compute_normal_delta` and `compute_normal_slice_deltas`
+  raise `NotImplementedError("optiontype")` for unknown codes. The normal delta slice
+  returns NaN for `IC` and `IP`, including through `compute_normal_deltas_ttms`.
+- Removed Numba fast maths from the Bachelier helpers and `npdf`. Bachelier slice and
+  chain results can change in the last digits. A missing volatility now gives NaN in
+  `compute_normal_price` at positive maturity regardless of compilation order.
+
+### Fixed
+
+- `compute_bsm_vanilla_slice_prices`, `compute_bsm_forward_grid_prices`,
+  `compute_bsm_vanilla_slice_deltas`, `compute_bsm_vanilla_grid_deltas`,
+  `compute_normal_slice_prices` and both models' slice and chain implied volatility
+  solvers return float64 arrays even for integer or float32 strikes and forwards.
+  Corrected the return annotation of `infer_normal_ivols_from_slice_prices`.
+- The slice pricers, `compute_bsm_vanilla_slice_deltas`, both models' slice and chain
+  volatility solvers, `compute_bsm_vanilla_deltas_ttms`, `compute_bsm_vegas_ttms`,
+  `compute_normal_deltas_ttms` and `compute_normal_vegas_ttms` raise `ValueError`
+  for unequal lengths, including within each expiry.
 
 ## [2.3.0.post1] - 2026-12-21
 
