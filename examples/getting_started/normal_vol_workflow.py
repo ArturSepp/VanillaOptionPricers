@@ -25,21 +25,44 @@ def run_equity_forward_example() -> None:
     relative_normal_vol = 0.05
     absolute_normal_vol = relative_normal_vol * forward
     price = vop.compute_normal_price(
-        forward, strike, ttm, absolute_normal_vol, discfactor, "C"
+        forward=forward,
+        strike=strike,
+        ttm=ttm,
+        vol=absolute_normal_vol,
+        discfactor=discfactor,
+        optiontype="C",
     )
     discounted_delta = vop.compute_normal_delta(
-        ttm, forward, strike, absolute_normal_vol, "C", discfactor
+        ttm=ttm,
+        forward=forward,
+        strike=strike,
+        vol=absolute_normal_vol,
+        optiontype="C",
+        discfactor=discfactor,
     )
     implied_vol = vop.infer_normal_implied_vol(
-        forward, ttm, strike, price, discfactor, "C"
+        forward=forward,
+        ttm=ttm,
+        strike=strike,
+        given_price=price,
+        discfactor=discfactor,
+        optiontype="C",
     )
 
     target_forward_delta = 0.25
     delta_strike = vop.compute_normal_delta_to_strike(
-        ttm, forward, target_forward_delta, absolute_normal_vol
+        ttm=ttm,
+        forward=forward,
+        delta=target_forward_delta,
+        vol=absolute_normal_vol,
     )
     recovered_forward_delta = vop.compute_normal_delta(
-        ttm, forward, delta_strike, absolute_normal_vol, "C", 1.0
+        ttm=ttm,
+        forward=forward,
+        strike=delta_strike,
+        vol=absolute_normal_vol,
+        optiontype="C",
+        discfactor=1.0,
     )
 
     if abs(implied_vol - absolute_normal_vol) > 1e-7:
@@ -72,40 +95,54 @@ def run_negative_rate_slice_example() -> None:
     option_types = np.where(strikes < forward, "P", "C")
 
     prices = vop.compute_normal_slice_prices(
-        ttm,
-        forward,
-        strikes,
-        absolute_normal_vols,
-        option_types,
-        discfactor,
+        ttm=ttm,
+        forward=forward,
+        strikes=strikes,
+        vols=absolute_normal_vols,
+        optiontypes=option_types,
+        discfactor=discfactor,
     )
     deltas = vop.compute_normal_slice_deltas(
-        ttm,
-        forward,
-        strikes,
-        absolute_normal_vols,
-        option_types,
-        discfactor,
+        ttm=ttm,
+        forward=forward,
+        strikes=strikes,
+        vols=absolute_normal_vols,
+        optiontypes=option_types,
+        discfactor=discfactor,
     )
     discounted_vegas = discfactor * vop.compute_normal_slice_vegas(
-        ttm, forward, strikes, absolute_normal_vols, option_types
+        ttm=ttm,
+        forward=forward,
+        strikes=strikes,
+        vols=absolute_normal_vols,
+        optiontypes=option_types,
     )
     implied_vols = vop.infer_normal_ivols_from_slice_prices(
-        ttm,
-        forward,
-        discfactor,
-        strikes,
-        option_types,
-        prices,
+        ttm=ttm,
+        forward=forward,
+        discfactor=discfactor,
+        strikes=strikes,
+        optiontypes=option_types,
+        model_prices=prices,
     )
 
     max_iv_error = float(np.max(np.abs(implied_vols - absolute_normal_vols)))
     parity_strike = 0.0
     call = vop.compute_normal_price(
-        forward, parity_strike, ttm, 0.0080, discfactor, "C"
+        forward=forward,
+        strike=parity_strike,
+        ttm=ttm,
+        vol=0.0080,
+        discfactor=discfactor,
+        optiontype="C",
     )
     put = vop.compute_normal_price(
-        forward, parity_strike, ttm, 0.0080, discfactor, "P"
+        forward=forward,
+        strike=parity_strike,
+        ttm=ttm,
+        vol=0.0080,
+        discfactor=discfactor,
+        optiontype="P",
     )
     parity_error = float(call - put - discfactor * (forward - parity_strike))
 

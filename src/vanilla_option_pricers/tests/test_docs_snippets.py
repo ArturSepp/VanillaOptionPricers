@@ -56,7 +56,10 @@ def _check_keywords(tree: ast.Module, location: str) -> None:
             "vanilla_option_pricers"
         ):
             for alias in node.names:
-                functions[alias.asname or alias.name] = alias.name
+                if alias.name in EXPORTS:
+                    functions[alias.asname or alias.name] = alias.name
+                else:
+                    modules.add(alias.asname or alias.name)
     for call in ast.walk(tree):
         if not isinstance(call, ast.Call) or not call.args:
             continue
@@ -70,7 +73,9 @@ def _check_keywords(tree: ast.Module, location: str) -> None:
             pytest.fail(f"{location} line {call.lineno} calls {name} positionally")
 
 
-EXAMPLES = [example for page in sorted(DOCS.glob("*.md")) for example in _examples(page)]
+README = ROOT / "README.md"
+PAGES = [README, *sorted(DOCS.glob("*.md"))]
+EXAMPLES = [example for page in PAGES for example in _examples(page)]
 
 
 @pytest.mark.parametrize("location, source, expected", EXAMPLES, ids=[x[0] for x in EXAMPLES])
@@ -85,8 +90,16 @@ def test_documented_example(location: str, source: str, expected: str | None) ->
         assert output.getvalue() == expected, location
 
 
-def test_api_covers_exports() -> None:
-    """Every root import must appear as a distinct name on the API page."""
-    source = (DOCS / "api.md").read_text(encoding="utf-8")
+@pytest.mark.parametrize("page", [README, DOCS / "api.md"], ids=["README", "API"])
+def test_page_covers_exports(page: Path) -> None:
+    """Every root import must appear as a distinct name on each reference page."""
+    source = page.read_text(encoding="utf-8")
     assert EXPORTS
     assert not EXPORTS.difference(re.findall(r"\b\w+\b", source))
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / "examples").rglob("*.py")), ids=lambda p: p.name)
+def test_example_keywords(path: Path) -> None:
+    """Check public calls without running optional timing diagnostics."""
+    source = path.read_text(encoding="utf-8-sig")
+    _check_keywords(ast.parse(source, filename=str(path)), str(path))

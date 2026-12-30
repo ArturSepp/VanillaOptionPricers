@@ -14,51 +14,52 @@ myst:
 Implemented in [VanillaOptionPricers](https://github.com/ArturSepp/VanillaOptionPricers).
 Software citation: [CITATION.cff](https://github.com/ArturSepp/VanillaOptionPricers/blob/main/CITATION.cff).
 
-Price a fixed four-option slice and recover its implied volatilities on a CPU.
-
-## Release boundary and reproducible first use
-
-The verified release floor for this workflow is **vanilla-option-pricers 2.2.1** on Python
-3.12. This is a tested support floor, not a claim about the first historical introduction.
-The package remains Beta; retain the explicit model and shape conventions when upgrading.
-[Stable documentation](https://vanillaoptionpricers.readthedocs.io/en/stable/) describes the
-release channel; [latest](https://vanillaoptionpricers.readthedocs.io/en/latest/) follows main
-and can describe unreleased changes. The rendered site's build version identifies its source;
-a stable alias is not proof of the newest PyPI upload.
-
-For a reproducible trial, install the core distribution without extras and save the existing
-script from the verified source revision. Run these commands in a working directory and Python
-environment outside synchronized folders:
-
-```powershell
-python -m pip install "vanilla-option-pricers==2.2.1"
-Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/ArturSepp/VanillaOptionPricers/9d4ebd193923f233dc10c82ae412d32929b6d757/examples/getting_started/pricing_and_iv.py' -OutFile pricing_and_iv.py
-python pricing_and_iv.py
-```
-
-Installation and fetching the script need internet access; execution is offline and writes no
-files. The wheel excludes repository examples. The script prints the actual distribution
-version and import path, four prices, round-trip/parity errors and separate cold/warm durations.
-Allow Numba's first-call compilation to finish; measure installation separately from execution.
-There is no promised time-to-first-result. Core needs NumPy and Numba; docs and hosted notebooks
-are optional routes, not prerequisites.
-
 ## Install
-
-Install the released package from PyPI:
 
 ```console
 python -m pip install vanilla-option-pricers
 ```
 
-For a source checkout, install the package and the build-only documentation tools separately:
+The runtime dependencies are NumPy and Numba. Start with a half-year
+Black-Scholes-Merton (BSM) slice. Prices include the 0.98 discount factor.
+The slice deltas are undiscounted forward deltas.
 
-```console
-python -m pip install -e ".[docs]"
+## Price and invert an expiry slice
+
+```python
+import numpy as np
+import vanilla_option_pricers as vop
+
+forward, discfactor, ttm = 100.0, 0.98, 0.5
+strikes = np.array([90.0, 100.0, 110.0])
+optiontypes = np.array(["P", "C", "C"])
+vols = np.array([0.22, 0.20, 0.19])
+
+prices = vop.compute_bsm_vanilla_slice_prices(ttm=ttm, forward=forward, strikes=strikes, vols=vols,
+                                              optiontypes=optiontypes, discfactor=discfactor)
+implied_vols = vop.infer_bsm_ivols_from_slice_prices(ttm=ttm, forward=forward, discfactor=discfactor,
+                                                     strikes=strikes, optiontypes=optiontypes,
+                                                     model_prices=prices)
+deltas = vop.compute_bsm_vanilla_slice_deltas(ttm=ttm, forward=forward, strikes=strikes, vols=vols,
+                                              optiontypes=optiontypes)
+one_price = vop.compute_bsm_vanilla_price(forward=forward, strike=100.0, ttm=ttm, vol=0.20,
+                                          optiontype="C", discfactor=discfactor)
+print("prices:      ", np.round(prices, 4))
+print("implied vols:", np.round(implied_vols, 6))
+print("deltas:      ", np.round(deltas, 4))
+print(f"one option:   {one_price:.4f}")
 ```
 
-The package's runtime dependencies remain NumPy and Numba. Sphinx, MyST Parser, and Furo belong
-only to the optional `docs` extra.
+```text
+prices:       [2.1435 5.5245 1.9393]
+implied vols: [0.22 0.2  0.19]
+deltas:       [-0.2251  0.5282  0.2604]
+one option:   5.5245
+```
+
+Functions with `slice` in the name take arrays for one expiry. The last
+pricing call takes one option. The three implied volatilities recover the
+annualised lognormal inputs.
 
 ## Run the authoritative offline example
 
@@ -66,9 +67,8 @@ only to the optional `docs` extra.
 
 The repository's
 [pricing and IV script](https://github.com/ArturSepp/VanillaOptionPricers/blob/main/examples/getting_started/pricing_and_iv.py)
-is the single source for first success. It uses only the installed package, NumPy, Numba, and
-deterministic generated inputs; it requires no network, credentials, pandas, or SciPy and creates
-no files.
+uses deterministic inputs and runs offline. It needs only the installed package,
+NumPy and Numba.
 
 From a source checkout with the package installed, run:
 
@@ -94,7 +94,7 @@ Bachelier call with annualised absolute normal volatility in the same units as t
 forward and strike.
 
 Successful output reports package version and import path; input/output shapes; option codes and
-prices; maximum IV and parity errors; one cold first-call duration; the mean of ten warm repeats;
+prices; maximum IV and parity errors; one first-call duration; the mean of ten warm repeats;
 and the Bachelier result. Timing values are machine-dependent and are not a benchmark. The
 verified numerical errors are required to remain below the explicit thresholds in the script.
 
@@ -106,10 +106,16 @@ substituting market inputs.
 
 Use the package-root functions for stable user examples. Array helpers have distinct scalar,
 aligned-array, grid, and per-expiry contracts; arbitrary broadcasting is not promised. The first
-call to a Numba-compiled signature includes compilation time.
+call can compile a signature or load it from the disk cache.
 
 Continue with [pricing and Greeks](pricing_and_greeks.md),
 [implied volatility](implied_volatility.md),
 [Bachelier units](bachelier_convention.md), and
-[array/Numba behavior](array_shapes_and_numba.md). Use the
+[array shapes and Numba](array_shapes_and_numba.md). Use the
 [issue tracker](https://github.com/ArturSepp/VanillaOptionPricers/issues) for support.
+
+<a id="release-boundary-and-reproducible-first-use"></a>
+
+[Stable documentation](https://vanillaoptionpricers.readthedocs.io/en/stable/) describes
+the release channel and [latest](https://vanillaoptionpricers.readthedocs.io/en/latest/)
+follows development on main.

@@ -9,7 +9,7 @@ Examples import the installed public `vanilla_option_pricers` API. From the repo
 install the project before running them:
 
 ```bash
-pip install -e ".[dev]"
+pip install -e .
 ```
 
 ## Getting started

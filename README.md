@@ -1,17 +1,8 @@
 # vanilla-option-pricers
 
-*Author: [Artur Sepp](https://github.com/ArturSepp) / First recorded: [2024-06-08](https://github.com/ArturSepp/VanillaOptionPricers/commit/31caec51af9d4ef61d4f40b5b0d88303c49d950d)*
+**Numba-vectorised Black-Scholes-Merton and Bachelier prices, Greeks, and implied-volatility fits over NumPy arrays for quantitative research pipelines**
 
-Implemented in [VanillaOptionPricers](https://github.com/ArturSepp/VanillaOptionPricers).
-Software citation: [CITATION.cff](https://github.com/ArturSepp/VanillaOptionPricers/blob/main/CITATION.cff).
-
-[Publications and BibTeX](https://artursepp.github.io/ArturSepp/publications/?utm_source=github&utm_medium=readme&utm_campaign=VanillaOptionPricers&utm_content=publications) · [Research, talks and slides](https://artursepp.com/research/?utm_source=github&utm_medium=readme&utm_campaign=VanillaOptionPricers&utm_content=research)
-
-**Numba-vectorised Black-Scholes-Merton and Bachelier prices, Greeks, and implied-volatility fits
-over NumPy arrays for quantitative research pipelines**
-
-It is a focused, function-based numerical library, not a derivatives framework: callers supply
-forwards, discount factors, maturities, and market conventions.
+You supply forwards, discount factors, maturities and market conventions.
 
 **Install:** `pip install vanilla-option-pricers` · **Import:** `vanilla_option_pricers` · **Status:** Beta
 
@@ -28,31 +19,35 @@ forwards, discount factors, maturities, and market conventions.
 [package-root API](docs/api.md) · [Bachelier convention](docs/bachelier_convention.md) ·
 [package comparison](docs/package_comparison.md)
 
+*Author: [Artur Sepp](https://github.com/ArturSepp) / First recorded: [2024-06-08](https://github.com/ArturSepp/VanillaOptionPricers/commit/31caec51af9d4ef61d4f40b5b0d88303c49d950d)*
+
+Implemented in [VanillaOptionPricers](https://github.com/ArturSepp/VanillaOptionPricers).
+Software citation: [CITATION.cff](https://github.com/ArturSepp/VanillaOptionPricers/blob/main/CITATION.cff).
+
+[Publications and BibTeX](https://artursepp.github.io/ArturSepp/publications/?utm_source=github&utm_medium=readme&utm_campaign=VanillaOptionPricers&utm_content=publications) · [Research, talks and slides](https://artursepp.com/research/?utm_source=github&utm_medium=readme&utm_campaign=VanillaOptionPricers&utm_content=research)
+
 ---
 
 ## Why vanilla-option-pricers
 
-Research pipelines often need focused pricing functions rather than a derivatives framework.
-This package provides forward-based Black-Scholes-Merton and Bachelier prices, Greeks, and
-implied-volatility inversion through scalar functions, aligned-array helpers, and per-expiry
-containers. The runtime dependency surface is limited to NumPy and Numba.
+Use the same forward and discount factor to compare Black-Scholes-Merton (BSM) and
+Bachelier prices. Start with one strike, then move to an expiry slice or an option chain.
 
 ### Key differentiators
 
-- **Log-normal and absolute-normal models side by side.** Black-Scholes-Merton and Bachelier
-  functions share a forward-and-discount-factor interface. The
-  [Bachelier convention](docs/bachelier_convention.md) is annualised absolute normal volatility
-  in the same units as the forward and strike.
-- **Implied volatility as a first-class fitter.** Scalar, slice, and chain helpers recover model
-  volatilities from caller-supplied option prices.
-- **Inverse-workflow branches.** The `'IC'` and `'IP'` codes select branches used in
-  coin-denominated inverse-option workflows. They do not perform every quote, numeraire, or payoff
-  normalisation required by a market contract; callers remain responsible for those conversions.
-  For the contract theory, see Lucic and Sepp (2024), [*Valuation and Hedging of Cryptocurrency
-  Inverse Options*](https://www.tandfonline.com/doi/full/10.1080/14697688.2024.2364804),
-  Quantitative Finance, 24(7), 851–869.
-- **Two runtime dependencies.** NumPy and Numba; no object hierarchy, calendar, curve, pandas, or
-  SciPy layer.
+- **Call from compiled code.** The price, Greek and scalar IV kernels are Numba dispatchers
+  callable from [your own `@njit` function](docs/array_shapes_and_numba.md#calling-from-your-own-numba-function).
+  The two chain IV solvers are Python wrappers around dispatchers and remain callable from
+  compiled code. Use the strike conversions and five `*_vector` wrappers from Python.
+- **Volatility units.** BSM uses annualised lognormal volatility. The
+  [Bachelier model](docs/bachelier_convention.md) uses annualised absolute volatility
+  in the units of the forward and strike, including for negative forwards.
+- **Implied volatility.** Invert a single price, a slice of prices or a chain with
+  different strike counts at each expiry.
+- **Inverse and premium-adjusted quotes.** Use `compute_bsm_inverse_price`,
+  `infer_bsm_implied_vol_from_inverse_price` and `compute_bsm_premium_adjusted_delta`
+  for [coin premiums and hedges](docs/inverse_options.md) in the forward numeraire.
+- **Runtime dependencies.** The package requires only NumPy and Numba.
 
 ### When to use it — and when not
 
@@ -105,38 +100,60 @@ analytics package.
 
 ## Statement of need
 
-Every option-chain, volatility-surface and stochastic-volatility workflow in the stack needs the
-same small set of vanilla operations — a forward-based price, its Greeks, and the implied
-volatility that recovers a quote — applied to arrays of strikes and expiries without a
-derivatives framework around them. `vanilla-option-pricers` is that layer: it supplies the
-vanilla pricing used by `option-chain-analytics` and `stochvolmodels`, with the Bachelier
-convention stated explicitly and the inverse-option branches of Lucic and Sepp (2024) available
-for coin-denominated workflows. No research paper is implemented in this package beyond those
-branches.
+Option-chain analysis and volatility calibration both require forward prices, Greeks
+and a consistent way to recover volatility from a quote. `option-chain-analytics`
+and `stochvolmodels` use this package for those calculations. For options quoted
+in the underlying coin, the price and hedge depend on the choice of numeraire.
 
 | Paper | Implemented analytics | Where |
 |---|---|---|
-| Lucic, V. and Sepp, A. (2024), [*Valuation and Hedging of Cryptocurrency Inverse Options*](https://www.tandfonline.com/doi/full/10.1080/14697688.2024.2364804), Quantitative Finance 24(7), 851–869 | The `'IC'` and `'IP'` inverse-workflow branches of the pricing and implied-volatility functions; quote, numeraire and payoff normalisation remain with the caller | [inverse options](docs/inverse_options.md) |
+| Lucic, V. and Sepp, A. (2024), [*Valuation and Hedging of Cryptocurrency Inverse Options*](https://www.tandfonline.com/doi/full/10.1080/14697688.2024.2364804), Quantitative Finance 24(7), 851–869 | `compute_bsm_inverse_price`, `infer_bsm_implied_vol_from_inverse_price` and `compute_bsm_premium_adjusted_delta` | [inverse options](docs/inverse_options.md) |
 
 ## Overview
 
-The public import surface in `src/vanilla_option_pricers/__init__.py` is inventoried, with
-signatures, in the [package-root API](docs/api.md) page. The functions fall into three execution
-tiers: scalar pricing kernels are Numba dispatchers; slice, grid, and chain helpers use compiled
-loops over aligned inputs; and five `*_vector` convenience wrappers use `numpy.vectorize`. The
-first Numba call includes compilation time. Runtime depends on input shape, dtype, machine, and
-whether the relevant signature has already been compiled; this README makes no universal timing
-or superiority claim. See [array shapes and Numba](docs/array_shapes_and_numba.md) and
-[numerical accuracy and performance](docs/numerical_accuracy_and_performance.md).
+The [API reference](docs/api.md) covers 45 functions. Compiled signatures are
+[cached on disk](docs/array_shapes_and_numba.md#first-call-compilation). A new
+signature can still require compilation.
 
-Supported option types, passed as string parameters:
+**Accuracy.** The [numerical tests](src/vanilla_option_pricers/tests/test_numerical_stability.py)
+check 194 cases against references computed at 110 decimal digits. The price tolerance is
+3e-13 relative. Implied volatility tolerances are 5e-12 relative and 2e-13 absolute.
+See [conditioning and numerical limits](docs/numerical_accuracy_and_performance.md).
 
-| Option Type | String Code | Description |
-|-------------|-------------|-------------|
-| Call | `'C'` | Standard call option |
-| Put | `'P'` | Standard put option |
-| Inverse-workflow call branch | `'IC'` | Caller supplies the required market normalisation |
-| Inverse-workflow put branch | `'IP'` | Caller supplies the required market normalisation |
+**Timing.** On 30 December 2026, [`bsm_speed.py`](examples/performance/bsm_speed.py)
+measured **3,535,351 option prices per second** for a warm BSM slice of 61 calls,
+or 17.254 microseconds per slice (median of five repeats of 1,000 slices).
+This run used an Intel Core Ultra 7 155U, Windows-11-10.0.26300-SP0, Python 3.12.7,
+NumPy 2.5.2 and Numba 0.67.0. It used the development checkout with installed
+distribution metadata 2.2.0.
+
+### Function map
+
+| Task | BSM, one option | BSM, strikes at one expiry | BSM, list of expiries | Bachelier, one option | Bachelier, strikes at one expiry | Bachelier, list of expiries |
+|---|---|---|---|---|---|---|
+| Price | `compute_bsm_vanilla_price` | `compute_bsm_vanilla_slice_prices` | none | `compute_normal_price` | `compute_normal_slice_prices` | none |
+| Delta | `compute_bsm_vanilla_delta` | `compute_bsm_vanilla_slice_deltas` | `compute_bsm_vanilla_deltas_ttms` | `compute_normal_delta` | `compute_normal_slice_deltas` | `compute_normal_deltas_ttms` |
+| Vega | `compute_bsm_vanilla_vega` | `compute_bsm_slice_vegas` | `compute_bsm_vegas_ttms` | `compute_normal_vega` | `compute_normal_slice_vegas` | `compute_normal_vegas_ttms` |
+| Gamma | `compute_bsm_vanilla_gamma` | none | none | `compute_normal_gamma` | none | none |
+| Theta | `compute_bsm_vanilla_theta` | none | none | `compute_normal_theta` | none | none |
+| Implied volatility | `infer_bsm_implied_vol` | `infer_bsm_ivols_from_slice_prices`, `infer_bsm_ivols_from_model_slice_prices` | `infer_bsm_ivols_from_model_chain_prices` | `infer_normal_implied_vol` | `infer_normal_ivols_from_slice_prices`, `infer_normal_ivols_from_model_slice_prices` | `infer_normal_ivols_from_chain_prices` |
+| Strike from delta | `compute_bsm_strike_from_delta` | none | none | `compute_normal_delta_to_strike` | none | none |
+| Coin price | `compute_bsm_inverse_price` | none | none | none | none | none |
+| IV from a coin price | `infer_bsm_implied_vol_from_inverse_price` | none | none | none | none | none |
+| Premium-adjusted delta | `compute_bsm_premium_adjusted_delta` | none | none | none | none | none |
+
+For one option across forwards use `compute_bsm_forward_grid_prices` and
+`compute_bsm_vanilla_grid_deltas`. For cash digitals use `compute_bsm_digital_price`
+and `compute_bsm_digital_delta`. The historical name `compute_normal_delta_from_lognormal_vol`
+takes a price. The distribution helpers are `ncdf` and `npdf`.
+
+For NumPy broadcasting, use `compute_bsm_vanilla_price_vector`,
+`compute_bsm_vanilla_delta_vector`, `compute_bsm_vanilla_vega_vector`,
+`compute_bsm_vanilla_gamma_vector` or `compute_bsm_vanilla_theta_vector`.
+
+Use `C` and `P` for calls and puts. The `IC` and `IP` branches in vanilla pricers
+use regular prices. The explicit coin functions and scalar Bachelier vega, gamma
+and theta require version 2.4.0 or its development source.
 
 ### Analytics at a glance
 
@@ -145,27 +162,48 @@ Supported option types, passed as string parameters:
 | Black-Scholes-Merton | Forward-based vanilla prices and Greeks from forward, strike, maturity, volatility, option type and discount factor (`compute_bsm_vanilla_price` and the aligned-array and chain helpers); see [pricing and Greeks](docs/pricing_and_greeks.md) |
 | Bachelier | Absolute-normal prices, Greeks and forward-delta strike conversion (`compute_normal_price`, `compute_normal_slice_prices`) in annualised absolute normal volatility, the same units as the forward and strike, including negative forwards; see the [Bachelier convention](docs/bachelier_convention.md) |
 | Implied volatility | Scalar, slice and chain inversion of caller-supplied prices (`infer_bsm_implied_vol`, `infer_normal_implied_vol`); see [implied volatility](docs/implied_volatility.md) |
-| Inverse-option branches | `'IC'`/`'IP'` branches for coin-denominated workflows; see [inverse options](docs/inverse_options.md) |
+| Bachelier Greeks | `compute_normal_vega` and `compute_normal_theta` accept a discount factor. `compute_normal_gamma` gives undiscounted forward gamma. |
+| Inverse and premium-adjusted quotes | `compute_bsm_inverse_price` quotes a premium in coin, `infer_bsm_implied_vol_from_inverse_price` recovers volatility and `compute_bsm_premium_adjusted_delta` gives the net hedge. |
 | Execution tiers | Scalar Numba kernels, compiled slice/grid/chain loops, and five `numpy.vectorize` wrappers |
 
 ## Five-minute quickstart
 
-This scalar price-to-implied-volatility round trip works from any directory after installation:
+Price a half-year BSM slice, recover its annualised volatilities and compute
+undiscounted forward deltas. The middle strike is also priced individually.
 
 ```python
-from vanilla_option_pricers import compute_bsm_vanilla_price, infer_bsm_implied_vol
+import numpy as np
+import vanilla_option_pricers as vop
 
-forward, discfactor, ttm, strike, vol = 101.25, 0.99, 0.25, 105.0, 0.20
-price = compute_bsm_vanilla_price(forward, strike, ttm, vol, "C", discfactor)
-implied_vol = infer_bsm_implied_vol(
-    forward, ttm, strike, price, discfactor, "C"
-)
-print(f"call_price={price:.6f} implied_vol={implied_vol:.8f}")
+forward, discfactor, ttm = 100.0, 0.98, 0.5
+strikes = np.array([90.0, 100.0, 110.0])
+optiontypes = np.array(["P", "C", "C"])
+vols = np.array([0.22, 0.20, 0.19])
+
+prices = vop.compute_bsm_vanilla_slice_prices(ttm=ttm, forward=forward, strikes=strikes, vols=vols,
+                                              optiontypes=optiontypes, discfactor=discfactor)
+implied_vols = vop.infer_bsm_ivols_from_slice_prices(ttm=ttm, forward=forward, discfactor=discfactor,
+                                                     strikes=strikes, optiontypes=optiontypes,
+                                                     model_prices=prices)
+deltas = vop.compute_bsm_vanilla_slice_deltas(ttm=ttm, forward=forward, strikes=strikes, vols=vols,
+                                              optiontypes=optiontypes)
+one_price = vop.compute_bsm_vanilla_price(forward=forward, strike=100.0, ttm=ttm, vol=0.20,
+                                          optiontype="C", discfactor=discfactor)
+print("prices:      ", np.round(prices, 4))
+print("implied vols:", np.round(implied_vols, 6))
+print("deltas:      ", np.round(deltas, 4))
+print(f"one option:   {one_price:.4f}")
 ```
 
 ```text
-call_price=2.481051 implied_vol=0.20000000
+prices:       [2.1435 5.5245 1.9393]
+implied vols: [0.22 0.2  0.19]
+deltas:       [-0.2251  0.5282  0.2604]
+one option:   5.5245
 ```
+
+Functions with `slice` in the name take arrays for one expiry. The other
+pricing function in this example takes one option.
 
 ## Examples
 

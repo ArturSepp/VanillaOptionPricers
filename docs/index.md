@@ -39,7 +39,8 @@ print(f"price={price:.4f}  forward delta={delta:.4f}  implied volatility={iv:.2%
 price=5.5245  forward delta=0.5176  implied volatility=20.00%
 ```
 
-Browse the [Python API for prices, Greeks and implied volatility](api.md) or
+Choose a model and input shape in the [function map](api.md#function-map),
+browse the [Python API for prices, Greeks and implied volatility](api.md) or
 [run the offline four-option quickstart](getting_started.md).
 
 Continue with the task guide that matches your workflow:
@@ -50,8 +51,8 @@ Continue with the task guide that matches your workflow:
 Use the convention and trust guides before adapting market data or measuring performance:
 
 - [Convert Bachelier normal-volatility units](bachelier_convention.md)
-- [Normalize inverse-option quotes](inverse_options.md)
-- [Choose array shapes and understand Numba behavior](array_shapes_and_numba.md)
+- [Price inverse options and compute premium-adjusted deltas](inverse_options.md)
+- [Choose array shapes and understand Numba behaviour](array_shapes_and_numba.md)
 - [Interpret numerical accuracy and timing](numerical_accuracy_and_performance.md)
 - [Compare package scope and choose a tool](package_comparison.md)
 
@@ -65,9 +66,9 @@ The package covers:
 - implied-volatility fitting from caller-supplied option prices.
 
 It does not construct spots, forwards, discount curves, calendars, or settlement conventions. It
-does not price American, exotic, path-dependent, or stochastic-volatility models. The `IC` and
-`IP` codes are inverse-workflow branches; callers own the required quote, numeraire, and payoff
-normalisation.
+does not price American, exotic, path-dependent, or stochastic-volatility models. Use the [explicit coin functions](inverse_options.md) for forward-numeraire
+quotes and premium-adjusted hedges. The `IC` and `IP` labels alone leave vanilla prices in
+regular units.
 
 ## Project resources
 

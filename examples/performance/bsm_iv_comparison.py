@@ -9,6 +9,7 @@ price construction, Python dispatch, and compilation are outside timed regions.
 Timing is diagnostic, not a CI performance gate. NumPy and Numba only.
 """
 
+from collections.abc import Callable
 from enum import Enum
 from datetime import datetime, timezone
 import argparse
@@ -32,26 +33,46 @@ class Locals(Enum):
     COMPARE = 1
 
 
-def _batch(solver):
+def _batch(solver: Callable[..., float]) -> Callable[..., np.ndarray]:
     """Compile an identical array loop around either scalar solver."""
 
     @njit
-    def evaluate(forwards, strikes, ttms, prices, codes, discounts):
+    def evaluate(forwards: np.ndarray,
+                 strikes: np.ndarray,
+                 ttms: np.ndarray,
+                 prices: np.ndarray,
+                 codes: np.ndarray,
+                 discounts: np.ndarray) -> np.ndarray:
         result = np.empty(prices.size)
         for i in range(prices.size):
-            result[i] = solver(forwards[i], ttms[i], strikes[i], prices[i], discounts[i], codes[i])
+            result[i] = solver(forward=forwards[i],
+                               ttm=ttms[i],
+                               strike=strikes[i],
+                               given_price=prices[i],
+                               discfactor=discounts[i],
+                               optiontype=codes[i])
         return result
 
     return evaluate
 
 
 @njit
-def _prices(forwards, strikes, ttms, vols, codes, discounts):
+def _prices(forwards: np.ndarray,
+            strikes: np.ndarray,
+            ttms: np.ndarray,
+            vols: np.ndarray,
+            codes: np.ndarray,
+            discounts: np.ndarray) -> np.ndarray:
     """Prepare one common input-price array outside timed regions."""
     result = np.empty(forwards.size)
     for i in range(forwards.size):
         result[i] = current.compute_bsm_vanilla_price(
-            forwards[i], strikes[i], ttms[i], vols[i], codes[i], discounts[i]
+            forward=forwards[i],
+            strike=strikes[i],
+            ttm=ttms[i],
+            vol=vols[i],
+            optiontype=codes[i],
+            discfactor=discounts[i],
         )
     return result
 

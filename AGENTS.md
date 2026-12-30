@@ -103,8 +103,8 @@ Guidance for AI coding agents working in the **VanillaOptionPricers** repository
   update common rules in the shared guide instead of maintaining another copy.
 - Linking the standard does not mark legacy pages migrated or reviewed. Preserve explicit
   pending work and record checks actually performed.
-- Every human-authored reader page, including the README, contribution guide and example guide,
-  uses the linked Artur Sepp author/date header followed by the repository and software-citation
+- In README.md the attribution block follows the Documentation line. Each human-authored
+  page uses the linked Artur Sepp author/date header followed by the repository and software-citation
   block shown in `docs/api.md`. Link to `https://github.com/ArturSepp/VanillaOptionPricers` and
   its `blob/main/CITATION.cff` file using ordinary Markdown links.
 - Each First recorded date uses that page's earliest verified committer date and links its full
@@ -115,8 +115,8 @@ Guidance for AI coding agents working in the **VanillaOptionPricers** repository
 
 `vanilla-option-pricers` provides fast, vectorised pricers and implied volatility
 fitters for vanilla options under the Black-Scholes-Merton and Bachelier (normal)
-models. It also exposes `IC`/`IP` branches used by coin-denominated inverse-option
-workflows; callers own the required measure and payoff normalisation. Scalar kernels and
+models. Explicit BSM coin prices, inverse IV and premium-adjusted deltas use the forward
+numeraire. The existing `IC`/`IP` price branches retain regular units. Scalar kernels and
 slice/grid/chain helpers are `numba`-compiled, while five convenience wrappers use
 `numpy.vectorize`. The only runtime dependencies are numpy and numba.
 
@@ -161,16 +161,25 @@ not authorise adding those dependencies to core or importing them at package roo
 ```
 src/vanilla_option_pricers/
   __init__.py              package-root public exports
-  black_scholes.py         Black-Scholes-Merton pricers and implied volatility fitters
-  bachelier.py             Bachelier normal pricers and implied volatility fitters
+  black_scholes.py         BSM pricing, inverse quotes, Greeks and implied volatility
+  bachelier.py             normal pricing, Greeks and implied volatility
+  _black.py                normalised Black pricing and inversion
+  _black_special.py        special functions for stable tail calculations
+  _chain.py                Python and Numba chain IV input adapters
   utils.py                 shared numerical helpers
   tests/
-    test_black_scholes.py  parity, reference-value, and finite-difference tests
-    test_bachelier.py      parity, finite-difference, and implied-volatility tests
+    _numerical_reference.py
+    test_bachelier.py, test_black_scholes.py, test_inverse_quotes.py
+    test_chain_inputs.py, test_input_contracts.py, test_numerical_stability.py
+    test_utils.py, test_numba_decorators.py, test_module_layout.py
+    test_docs_site.py, test_docs_sitemap.py, test_docs_snippets.py
+    test_colab_quickstart.py
+docs/                      MyST task guides and generated Sphinx API reference
 examples/
-  README.md                example scope and execution guidance
-  performance/
-    bsm_speed.py           manual timing diagnostic; not a CI correctness gate
+  getting_started/         offline pricing and normal volatility workflows
+  performance/             manual timing diagnostics
+notebooks/                 Colab mirror of the authoritative pricing and IV script
+scripts/                   independent numerical reference generator
 ```
 
 ## Commands
@@ -188,6 +197,15 @@ under Windows and macOS. Root `examples/` is repository-only and excluded from t
 
 ## Conventions
 
+- Use NumPy-style docstrings. The API reference renders them with autodoc and Napoleon.
+- Use keyword arguments for package calls in documentation and examples
+  (`tests/test_docs_snippets.py`). The single argument of `ncdf` or `npdf` may be positional.
+- Every `@njit` and `@vectorize` in package code carries `cache=True` and none carries
+  `fastmath` (`tests/test_numba_decorators.py`). Leave `@register_jitable` unchanged.
+  Empty the project Numba cache after editing `_black.py`, `_black_special.py` or `utils.py`.
+  Numba can reuse a caller after a callee in another file changes.
+- The chain IV exports are Python wrappers callable from `@njit`. Their Numba dispatchers
+  are available via `__wrapped__`.
 - Line length 100 (`ruff`, rules `E`, `F`, `W`).
 - `pyproject.toml` contains narrow per-file waivers for pre-existing lint debt in the unchanged
   numerical modules and package re-exports. Do not expand those waivers for new code.

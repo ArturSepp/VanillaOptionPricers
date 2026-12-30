@@ -47,12 +47,12 @@ def price_call_chain(
 ) -> np.ndarray:
     """Price every call in the chain in one compiled batch."""
     return vop.compute_bsm_vanilla_slice_prices(
-        TTM,
-        FORWARD,
-        strikes,
-        vols,
-        option_types,
-        DISCOUNT_FACTOR,
+        ttm=TTM,
+        forward=FORWARD,
+        strikes=strikes,
+        vols=vols,
+        optiontypes=option_types,
+        discfactor=DISCOUNT_FACTOR,
     )
 
 

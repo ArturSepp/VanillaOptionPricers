@@ -15,6 +15,9 @@ Entries start at 1.2.4. For earlier releases see the git log.
 
 ### Changed
 
+- The README and getting-started guide demonstrate `compute_bsm_vanilla_slice_prices`,
+  `infer_bsm_ivols_from_slice_prices` and `compute_bsm_vanilla_slice_deltas`.
+  The examples and matching Colab workflow use keyword arguments.
 - The API reference renders the exported functions' docstrings, including
   `compute_bsm_inverse_price` and `compute_normal_vega`. Tests run the examples in the
   guides and check their printed results.

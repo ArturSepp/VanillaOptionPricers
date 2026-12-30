@@ -28,20 +28,20 @@ class Locals(Enum):
 def run_bsm_workflow() -> tuple[np.ndarray, np.ndarray]:
     """Price one aligned BSM slice and recover its implied volatilities."""
     prices = vop.compute_bsm_vanilla_slice_prices(
-        ttm,
-        forward,
-        strikes,
-        lognormal_vols,
-        option_types,
-        discfactor,
+        ttm=ttm,
+        forward=forward,
+        strikes=strikes,
+        vols=lognormal_vols,
+        optiontypes=option_types,
+        discfactor=discfactor,
     )
     implied_vols = vop.infer_bsm_ivols_from_slice_prices(
-        ttm,
-        forward,
-        discfactor,
-        strikes,
-        solve_types,
-        prices,
+        ttm=ttm,
+        forward=forward,
+        discfactor=discfactor,
+        strikes=strikes,
+        optiontypes=solve_types,
+        model_prices=prices,
     )
     return prices, implied_vols
 
@@ -67,20 +67,20 @@ def run_local(local: Locals) -> None:
     absolute_normal_vol = 5.0
     normal_strike = 102.0
     normal_price = vop.compute_normal_price(
-        forward,
-        normal_strike,
-        ttm,
-        absolute_normal_vol,
-        discfactor,
-        "C",
+        forward=forward,
+        strike=normal_strike,
+        ttm=ttm,
+        vol=absolute_normal_vol,
+        discfactor=discfactor,
+        optiontype="C",
     )
     normal_implied_vol = vop.infer_normal_implied_vol(
-        forward,
-        ttm,
-        normal_strike,
-        normal_price,
-        discfactor,
-        "C",
+        forward=forward,
+        ttm=ttm,
+        strike=normal_strike,
+        given_price=normal_price,
+        discfactor=discfactor,
+        optiontype="C",
     )
 
     if max_iv_error > 1e-7:
