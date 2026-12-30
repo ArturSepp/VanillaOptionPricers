@@ -25,13 +25,12 @@ do not specify that capability. The keys refer to the [primary sources](#primary
 ## Release snapshot
 
 Audited **2026-12-30**. The dates below are the first uploads of the listed releases
-on PyPI, in UTC. The capability tables describe this repository at **2.4.0**.
-Its inverse-quote functions, scalar Bachelier vega, gamma and theta, and on-disk
-Numba cache require 2.4.0. The published version at the audit date was **2.3.0.post1**.
+on PyPI, in UTC. Version **2.4.0** of `vanilla-option-pricers` adds inverse-quote
+functions, scalar Bachelier vega, gamma and theta, and on-disk caching for Numba.
 
 | PyPI | `vanilla-option-pricers` | PyFENG | QuantLib-Python | `vollib` | `py-vollib-vectorized` | `fast-vollib` |
 |---|---|---|---|---|---|---|
-| Version and date | 2.3.0.post1, 2026-12-21 [A1] | 0.5.0, 2026-05-26 [P2] | 1.44.1, 2026-12-17 [Q1] | 1.0.11, 2026-06-01 [V2] | 1.0.0, 2026-11-30 [PV3] | 0.2.51, 2026-12-11 [F3] |
+| Version and date | 2.4.0, 2026-12-30 [A1] | 0.5.0, 2026-05-26 [P2] | 1.44.1, 2026-12-17 [Q1] | 1.0.11, 2026-06-01 [V2] | 1.0.0, 2026-11-30 [PV3] | 0.2.51, 2026-12-11 [F3] |
 
 ## Model and valuation surface
 
@@ -91,7 +90,7 @@ array shapes and optional dependencies for the version you use.
 
 ## Primary sources
 
-- **A1:** [vanilla-option-pricers on PyPI](https://pypi.org/project/vanilla-option-pricers/) — published release.
+- **A1:** [vanilla-option-pricers 2.4.0 on PyPI](https://pypi.org/project/vanilla-option-pricers/2.4.0/).
 - **P1:** [PyFENG documentation](https://pyfeng.readthedocs.io/) — models, academic use,
   Python classes, implementation and NumPy examples.
 - **P2:** [PyFENG on PyPI](https://pypi.org/project/pyfeng/) and

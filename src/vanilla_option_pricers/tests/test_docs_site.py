@@ -45,6 +45,14 @@ def test_builds_preserve_their_channel_canonical(monkeypatch, service_url, canon
     assert _load_conf()["html_baseurl"] == canonical_url
 
 
+def test_sphinx_inventory_and_release_use_project_version() -> None:
+    """Keep the intersphinx inventory and displayed release in sync with pyproject.toml."""
+    tomllib = pytest.importorskip("tomllib")
+    project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    conf = _load_conf()
+    assert conf["version"] == conf["release"] == project["version"]
+
+
 def test_every_page_states_a_meta_description() -> None:
     """Every page states, in its MyST front matter, the description that search results show."""
     pages = sorted(DOCS.glob("*.md"))

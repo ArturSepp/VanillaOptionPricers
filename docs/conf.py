@@ -17,6 +17,7 @@ project = "vanilla-option-pricers"
 author = "Artur Sepp"
 copyright = "2026, Artur Sepp"
 release = metadata["version"]
+version = release
 
 extensions = ["myst_parser", "sphinx.ext.autodoc", "sphinx.ext.napoleon"]
 myst_enable_extensions = ["colon_fence", "dollarmath"]
