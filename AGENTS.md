@@ -310,6 +310,25 @@ supported. A GitHub Release page is optional and created only when requested; it
 required for a local build, pip installation or routine package publication. Development
 versions on main may be ahead of PyPI. Do not publish or bump a version for unrelated work.
 
+### Retire the temporary `stable` branch at the next release
+
+The `stable` branch at `e7dad41` serves the 2.4.0 documentation fixes and overrides
+automatic tag tracking on Read the Docs. Leave `v2.4.0` unchanged.
+
+1. After pushing the next stable release tag, confirm its commit includes `e7dad41`.
+   Fetch from `origin` and check `git rev-list --count main..origin/stable` and
+   `git rev-list --count main..stable`. If either branch has unique commits, stop
+   and preserve them before deleting anything.
+2. With explicit approval, delete the `stable` branch on `origin` and locally.
+   Confirm both branches are gone and let Read the Docs synchronise versions.
+3. Verify that Read the Docs automatically selected the new tag. The
+   [stable version API](https://app.readthedocs.org/api/v3/projects/vanillaoptionpricers/versions/stable/)
+   must report `type` as `tag`, `ref` as `v<version>` and `identifier` equal to
+   `git rev-parse 'v<version>^{commit}'`.
+4. Confirm the new `stable` build succeeds at that commit. Check the release snapshot
+   in `/en/stable/package_comparison.html` and the `# Version:` header in
+   `/en/stable/objects.inv` against the new release. Report any mismatch.
+
 ## Known issues
 
 No Python 3.14 compatibility exclusion is active. The installed package uses the standard
