@@ -36,7 +36,21 @@ jobs:
         python-version: "3.13"
 
     - name: Sync documentation environment
-      run: uv sync --locked --extra docs
+      run: uv sync --locked --extra docs --group test
+
+    - name: Run documentation tests without skips
+      run: |
+        report="$RUNNER_TEMP/docs-tests.xml"
+        uv run --no-sync python -m pytest -q -rs --junitxml="$report" \
+          src/vanilla_option_pricers/tests/test_docs_site.py \
+          src/vanilla_option_pricers/tests/test_docs_sitemap.py
+        uv run --no-sync python - "$report" <<'PY'
+        import sys
+        from xml.etree import ElementTree
+
+        if ElementTree.parse(sys.argv[1]).find(".//skipped") is not None:
+            sys.exit("Documentation tests must pass without skips.")
+        PY
 
     - name: Build documentation with the shared profile
 
