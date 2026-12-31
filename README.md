@@ -124,8 +124,7 @@ See [conditioning and numerical limits](docs/numerical_accuracy_and_performance.
 measured **3,535,351 option prices per second** for a warm BSM slice of 61 calls,
 or 17.254 microseconds per slice (median of five repeats of 1,000 slices).
 This run used an Intel Core Ultra 7 155U, Windows-11-10.0.26300-SP0, Python 3.12.7,
-NumPy 2.5.2 and Numba 0.67.0. It used the development checkout with installed
-distribution metadata 2.2.0.
+NumPy 2.5.2 and Numba 0.67.0.
 
 ### Function map
 

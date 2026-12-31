@@ -39,6 +39,9 @@ Numba caches compiled functions on disk.
 - Removed Numba fast maths from the Bachelier helpers and `npdf`. Bachelier slice and
   chain results can change in the last digits. A missing volatility now gives NaN in
   `compute_normal_price` at positive maturity regardless of compilation order.
+- `infer_bsm_ivols_from_model_chain_prices` and `infer_normal_ivols_from_chain_prices`
+  accept Python lists of arrays without Numba list reflection. Both stay callable from
+  `@njit` code.
 
 ### Fixed
 
